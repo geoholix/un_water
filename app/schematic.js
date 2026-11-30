@@ -1,27 +1,48 @@
-// UN.4 — Schematic diagram dari hasil trace (spike).
-// SDK JS belum punya kelas Network Diagram → REST NetworkDiagramServer lewat esriRequest (token GIS dari IdentityManager):
-//  1. createDiagramFromFeatures (initialFeatures = GlobalID hasil trace terakhir)
-//     cadangan: createDiagramFromTraceLocations (11.5+; template tanpa aturan trace hanya memuat fitur titik awal)
-//  2. diagrams/<nama>/queryDiagramContent (addGeometries) → digambar sebagai SVG di panel bawah
-//  3. diagram sementara dihapus (deleteDiagram) saat diganti / panel ditutup
-// assocGlobalID tiap junction/edge disimpan untuk sinkron diagram ↔ peta (UN.5).
-const [esriRequest] = await $arcgis.import(["@arcgis/core/request.js"]);
+// UN.4 — Schematic diagram dari hasil trace (Network Diagram, seperti "Make diagram" di ArcGIS Pro).
+// SDK JS tidak punya kelas Network Diagram → REST NetworkDiagramServer lewat esriRequest (token GIS dari IdentityManager):
+//  1. createDiagramFromFeatures (initialFeatures = GlobalID hasil trace terakhir, template mis. ExpandContainers)
+//     cadangan: createDiagramFromTraceLocations (template tanpa aturan trace hanya memuat fitur titik awal)
+//  2. diagrams/<nama>/applyLayout (Smart Tree / Force Directed / Compression / posisi geografis)
+//  3. tampil lewat MapImageLayer → diagrams/<nama>/map (simbologi diagram dari server, sama dengan Pro)
+//  4. queryDiagramContent (tanpa geometri) → assocGlobalID per junction/edge untuk sinkron diagram ↔ peta (UN.5)
+//  5. diagram sementara dihapus (deleteDiagram) saat diganti / panel ditutup
+const [esriRequest, Map, MapView, MapImageLayer] = await $arcgis.import([
+  "@arcgis/core/request.js",
+  "@arcgis/core/Map.js",
+  "@arcgis/core/views/MapView.js",
+  "@arcgis/core/layers/MapImageLayer.js",
+]);
 
 const FALLBACK_TEMPLATES = ["Basic", "ExpandContainers", "CollapseContainers"];
-const PALETTE = ["#0079c2", "#34ac46", "#da4d1e", "#6b1978", "#edd317", "#00a0a0", "#83a338", "#8a5a00"];
-const SVG_NS = "http://www.w3.org/2000/svg";
+const DEFAULT_TEMPLATE = "ExpandContainers";
+
+// propertySetItems dari Appendix "Diagram layout property set objects" (REST API)
+const LAYOUTS = [
+  { value: "SmartTreeDiagramLayout", label: "Smart Tree" },
+  {
+    value: "ForceDirectedDiagramLayout",
+    label: "Force Directed",
+    params: ["are_containers_preserved", true, "is_active", false, "iterations_number", 20, "repel_factor", 1, "degree_freedom", 2],
+  },
+  {
+    value: "CompressionDiagramLayout",
+    label: "Compression",
+    params: ["are_containers_preserved", true, "is_active", false, "grouping_distance", 20, "vertices_removal_rule", 2],
+  },
+  { value: "", label: "Posisi geografis (tanpa layout)" },
+];
 
 const restType = (t) => (t === "barrier" ? "barrier" : t === "stopping-point" ? "stoppingPoint" : "startingPoint");
 const braced = (g) => (g.startsWith("{") ? g : `{${g}}`).toUpperCase();
 
-export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
+export function setupSchematic({ $, trace, diagramServer }) {
   const panel = $("schematic-panel");
   const btn = $("make-schematic");
   const tplSelect = $("schematic-template");
+  const layoutSelect = $("schematic-layout");
   const notice = $("schematic-notice");
-  const host = $("schematic-svg");
-  const legend = $("schematic-legend");
-  const state = { diagram: null, content: null, source: null };
+  const state = { diagram: null, content: null, template: null, layout: null, source: null };
+  let view = null;
 
   const post = (op, query) => esriRequest(`${diagramServer}/${op}`, { method: "post", query: { f: "json", ...query } }).then((r) => r.data);
 
@@ -31,27 +52,30 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
     notice.querySelector("[slot=message]").textContent = text ?? "";
   }
 
+  const fillSelect = (select, items, selected) =>
+    select.replaceChildren(
+      ...items.map(({ value, label }) => {
+        const o = document.createElement("calcite-option");
+        o.value = value;
+        o.textContent = label;
+        o.selected = value === selected;
+        return o;
+      }),
+    );
+
   // --- Template dari root NetworkDiagramServer ---
   async function loadTemplates() {
     let names = FALLBACK_TEMPLATES;
     try {
       const info = (await esriRequest(diagramServer, { query: { f: "json" } })).data;
-      const list = info.templates ?? info.diagramTemplates ?? [];
-      const parsed = list.map((t) => (typeof t === "string" ? t : t.name)).filter(Boolean);
+      const parsed = (info.templates ?? info.diagramTemplates ?? []).map((t) => (typeof t === "string" ? t : t.name)).filter(Boolean);
       if (parsed.length) names = parsed;
     } catch (err) {
       console.warn("[schematic] template tidak terbaca, pakai default", err);
     }
-    tplSelect.replaceChildren(
-      ...names.map((n) => {
-        const o = document.createElement("calcite-option");
-        o.value = n;
-        o.textContent = n;
-        if (n === "Basic") o.selected = true;
-        return o;
-      }),
-    );
+    fillSelect(tplSelect, names.map((n) => ({ value: n, label: n })), names.includes(DEFAULT_TEMPLATE) ? DEFAULT_TEMPLATE : names[0]);
   }
+  fillSelect(layoutSelect, LAYOUTS, LAYOUTS[0].value);
 
   async function deleteCurrent() {
     const name = state.diagram?.name;
@@ -61,8 +85,52 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
     try {
       await post("deleteDiagram", { name });
     } catch (err) {
-      console.info("[schematic] deleteDiagram (diagram sementara):", err.message);
+      console.info("[schematic] deleteDiagram:", err.message);
     }
+  }
+
+  /** MapView kedua di panel bawah; satu MapImageLayer per diagram. */
+  async function show(diagramInfo) {
+    const layer = new MapImageLayer({ url: `${diagramServer}/diagrams/${diagramInfo.name}/map`, title: "Diagram" });
+    await layer.load();
+    if (!view || view.spatialReference?.wkid !== layer.spatialReference?.wkid) {
+      view?.destroy();
+      view = new MapView({
+        container: $("schematic-view"),
+        map: new Map(),
+        spatialReference: layer.spatialReference,
+        constraints: { rotationEnabled: false, snapToZoom: false },
+        ui: { components: ["zoom"] },
+      });
+    }
+    view.map.removeAll();
+    view.map.add(layer);
+    await view.when();
+    await zoomToDiagram(diagramInfo);
+  }
+
+  async function zoomToDiagram(info = state.diagram) {
+    const e = info?.diagramExtent;
+    if (!view || !e) return;
+    const pad = Math.max(e.xmax - e.xmin, e.ymax - e.ymin) * 0.06 || 10;
+    await view
+      .goTo({ xmin: e.xmin - pad, ymin: e.ymin - pad, xmax: e.xmax + pad, ymax: e.ymax + pad, spatialReference: e.spatialReference }, { animate: false })
+      .catch(() => {});
+  }
+
+  async function applyLayout() {
+    const layout = LAYOUTS.find((l) => l.value === layoutSelect.value) ?? LAYOUTS[0];
+    state.layout = layout;
+    if (!layout.value) return;
+    const q = { layoutName: layout.value };
+    if (layout.params) q.layoutParams = JSON.stringify({ type: "PropertySet", propertySetItems: layout.params });
+    const res = await post(`diagrams/${state.diagram.name}/applyLayout`, q);
+    if (res.diagramInfo) state.diagram = { ...state.diagram, ...res.diagramInfo };
+  }
+
+  function summary() {
+    const d = state.diagram;
+    return `${trace.lastResult?.config?.title ?? "Trace"} · ${state.template} · ${state.layout?.label ?? "-"} · dari ${state.source}: ${d.junctionCount ?? "?"} junction, ${d.edgeCount ?? "?"} edge, ${d.containerCount ?? 0} container.`;
   }
 
   // --- Buat diagram dari trace terakhir ---
@@ -70,21 +138,18 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
     const last = trace.lastResult;
     if (!last) return;
     btn.loading = true;
-    setNotice("info", "Membuat diagram…");
-    host.replaceChildren();
-    legend.replaceChildren();
     panel.hidden = false;
     panel.collapsed = false;
+    setNotice("info", "Membuat diagram…");
     await deleteCurrent();
-    const template = tplSelect.value || "Basic";
+    state.template = tplSelect.value || DEFAULT_TEMPLATE;
     try {
-      // Template Basic/ExpandContainers tidak menjalankan trace: createDiagramFromTraceLocations hanya memuat fitur
-      // titik awal (uji 1 Des: 2 junction, 1 edge). Jadi diagram dibuat dari GlobalID hasil trace; lokasi trace = cadangan.
+      // createDiagramFromTraceLocations tidak menjalankan trace (uji 1 Des: hanya fitur titik awal) → pakai GlobalID hasil trace.
       let created;
       const ids = [...new Set((last.result.elements ?? []).map((e) => braced(e.globalId)))];
       try {
         if (!ids.length) throw new Error("Hasil trace kosong");
-        created = await post("createDiagramFromFeatures", { template, initialFeatures: JSON.stringify(ids) });
+        created = await post("createDiagramFromFeatures", { template: state.template, initialFeatures: JSON.stringify(ids) });
         state.source = `${ids.length} fitur hasil trace`;
       } catch (err) {
         console.warn("[schematic] createDiagramFromFeatures gagal → createDiagramFromTraceLocations", err);
@@ -95,26 +160,24 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
           ...(tl.percentAlong != null ? { percentAlong: tl.percentAlong } : {}),
           isFilterBarrier: !!tl.isFilterBarrier,
         }));
-        created = await post("createDiagramFromTraceLocations", { template, traceLocations: JSON.stringify(traceLocations) });
+        created = await post("createDiagramFromTraceLocations", { template: state.template, traceLocations: JSON.stringify(traceLocations) });
         state.source = "lokasi trace";
       }
       state.diagram = created.diagramInfo ?? created;
       if (!state.diagram?.name) throw new Error("Respons tidak berisi diagramInfo.name");
 
+      setNotice("info", "Menerapkan layout…");
+      await applyLayout();
+      await show(state.diagram);
+      setNotice("success", summary());
+
       state.content = await post(`diagrams/${state.diagram.name}/queryDiagramContent`, {
         addDiagramInfo: false,
-        addGeometries: true,
+        addGeometries: false,
         addAttributes: false,
         addAggregations: false,
-        useValueNames: true,
-      });
-      render(state.content);
-      const d = state.diagram;
-      setNotice(
-        "success",
-        `${last.config?.title ?? "Trace"} · template ${template} · dari ${state.source}: ${d.junctionCount ?? "?"} junction, ${d.edgeCount ?? "?"} edge, ${d.containerCount ?? 0} container.`,
-      );
-      if (window.app) window.app.lastDiagram = { info: state.diagram, content: state.content, template, source: state.source };
+      }).catch((err) => (console.warn("[schematic] queryDiagramContent", err), null));
+      if (window.app) window.app.lastDiagram = { ...state, url: `${diagramServer}/diagrams/${state.diagram.name}` };
     } catch (err) {
       console.error("[schematic]", err);
       const detail = err.details?.messages?.join(" ") ?? "";
@@ -124,121 +187,31 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
     }
   }
 
-  // --- Gambar isi diagram sebagai SVG (y dibalik; warna per network source) ---
-  function render(content) {
-    const containers = content.containers ?? [];
-    const edges = content.edges ?? [];
-    const junctions = content.junctions ?? [];
-    const sourceName = new Map(
-      Object.entries(content.sourceMapping ?? {}).map(([k, v]) => (typeof v === "number" ? [v, k] : [Number(k), String(v)])),
-    );
-    const colors = new Map();
-    const colorOf = (sid) => {
-      if (!colors.has(sid)) colors.set(sid, PALETTE[colors.size % PALETTE.length]);
-      return colors.get(sid);
-    };
-
-    // Batas dari geometri (diagramExtent tidak selalu ikut)
-    let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
-    const grow = (x, y) => {
-      if (x < xmin) xmin = x;
-      if (x > xmax) xmax = x;
-      if (y < ymin) ymin = y;
-      if (y > ymax) ymax = y;
-    };
-    for (const j of junctions) if (j.geometry) grow(j.geometry.x, j.geometry.y);
-    for (const e of edges) for (const p of e.geometry?.paths ?? []) for (const [x, y] of p) grow(x, y);
-    for (const c of containers) for (const r of c.geometry?.rings ?? []) for (const [x, y] of r) grow(x, y);
-    if (!isFinite(xmin)) {
-      host.textContent = "Diagram kosong.";
-      return;
-    }
-    const w = xmax - xmin || 1, h = ymax - ymin || 1;
-    const pad = Math.max(w, h) * 0.05;
-    const unit = Math.max(w, h) / 300; // ukuran simbol relatif terhadap diagram
-    const tx = (x) => x - xmin + pad;
-    const ty = (y) => ymax - y + pad;
-
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", `0 0 ${w + 2 * pad} ${h + 2 * pad}`);
-    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    const el = (tag, attrs, title) => {
-      const n = document.createElementNS(SVG_NS, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-      if (title) {
-        const t = document.createElementNS(SVG_NS, "title");
-        t.textContent = title;
-        n.appendChild(t);
+  // Ganti layout pada diagram yang sudah ada (tanpa membuat ulang)
+  layoutSelect.addEventListener("calciteSelectChange", async () => {
+    if (!state.diagram || !view) return;
+    setNotice("info", "Menerapkan layout…");
+    try {
+      await applyLayout();
+      if (!state.layout.value) {
+        // Posisi geografis: buat ulang diagram (layout tidak bisa dibatalkan)
+        await create();
+        return;
       }
-      return n;
-    };
-    const label = (item) => `${sourceName.get(item.assocSourceID) ?? `Source ${item.assocSourceID}`}\n${item.assocGlobalID ?? ""}`;
-
-    for (const c of containers) {
-      const d = (c.geometry?.rings ?? []).map((r) => "M" + r.map(([x, y]) => `${tx(x)},${ty(y)}`).join("L") + "Z").join("");
-      if (d) svg.appendChild(el("path", { d, class: "dg-container", "stroke-width": unit * 0.6, "data-gid": c.assocGlobalID ?? "" }, label(c)));
+      view.map.layers.forEach((l) => l.refresh?.());
+      await zoomToDiagram();
+      setNotice("success", summary());
+    } catch (err) {
+      console.error("[schematic] applyLayout", err);
+      setNotice("danger", `Layout gagal: ${err.message} ${err.details?.messages?.join(" ") ?? ""}`.trim());
     }
-    for (const e of edges) {
-      const d = (e.geometry?.paths ?? []).map((p) => "M" + p.map(([x, y]) => `${tx(x)},${ty(y)}`).join("L")).join("");
-      if (d) svg.appendChild(el("path", { d, class: "dg-edge", stroke: colorOf(e.assocSourceID), "stroke-width": unit, "data-gid": e.assocGlobalID ?? "" }, label(e)));
-    }
-    for (const j of junctions) {
-      if (!j.geometry) continue;
-      svg.appendChild(
-        el("circle", { cx: tx(j.geometry.x), cy: ty(j.geometry.y), r: unit * 1.6, class: "dg-junction", fill: colorOf(j.assocSourceID), "stroke-width": unit * 0.4, "data-gid": j.assocGlobalID ?? "" }, label(j)),
-      );
-    }
-    host.replaceChildren(svg);
-    enablePanZoom(svg);
-
-    legend.replaceChildren(
-      ...[...colors].map(([sid, color]) => {
-        const s = document.createElement("span");
-        s.className = "dg-legend-item";
-        s.innerHTML = `<span class="swatch" style="background:${color}"></span>`;
-        s.append(sourceName.get(sid) ?? `Source ${sid}`);
-        return s;
-      }),
-    );
-  }
-
-  /** Zoom roda mouse + geser dengan drag, lewat viewBox. */
-  function enablePanZoom(svg) {
-    const vb = svg.viewBox.baseVal;
-    const home = { x: vb.x, y: vb.y, width: vb.width, height: vb.height };
-    svg.addEventListener("wheel", (evt) => {
-      evt.preventDefault();
-      const k = evt.deltaY > 0 ? 1.2 : 1 / 1.2;
-      const r = svg.getBoundingClientRect();
-      const px = vb.x + ((evt.clientX - r.left) / r.width) * vb.width;
-      const py = vb.y + ((evt.clientY - r.top) / r.height) * vb.height;
-      vb.x = px - (px - vb.x) * k;
-      vb.y = py - (py - vb.y) * k;
-      vb.width *= k;
-      vb.height *= k;
-    }, { passive: false });
-    let drag = null;
-    svg.addEventListener("pointerdown", (evt) => {
-      drag = { x: evt.clientX, y: evt.clientY };
-      svg.setPointerCapture(evt.pointerId);
-    });
-    svg.addEventListener("pointermove", (evt) => {
-      if (!drag) return;
-      const r = svg.getBoundingClientRect();
-      const s = Math.max(vb.width / r.width, vb.height / r.height);
-      vb.x -= (evt.clientX - drag.x) * s;
-      vb.y -= (evt.clientY - drag.y) * s;
-      drag = { x: evt.clientX, y: evt.clientY };
-    });
-    svg.addEventListener("pointerup", () => (drag = null));
-    svg.addEventListener("dblclick", () => Object.assign(vb, home));
-  }
+  });
 
   btn.addEventListener("click", create);
+  $("zoom-schematic").addEventListener("click", () => zoomToDiagram());
   $("close-schematic").addEventListener("click", async () => {
     panel.hidden = true;
-    host.replaceChildren();
-    legend.replaceChildren();
+    view?.map.removeAll();
     setNotice("info", "");
     await deleteCurrent();
   });
@@ -250,5 +223,5 @@ export function setupSchematic({ webmap, un, $, trace, diagramServer }) {
 
   loadTemplates();
   update(trace.lastResult);
-  return { state, update, create };
+  return { state, update, create, get view() { return view; } };
 }

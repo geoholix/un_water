@@ -68,6 +68,9 @@
             <calcite-label scale="s">Template diagram
               <calcite-select id="schematic-template" scale="s" label="Template diagram"></calcite-select>
             </calcite-label>
+            <calcite-label scale="s">Layout
+              <calcite-select id="schematic-layout" scale="s" label="Layout diagram"></calcite-select>
+            </calcite-label>
             <calcite-button id="make-schematic" width="full" icon-start="diagram" disabled>Buat schematic</calcite-button>
           </calcite-block>
         </calcite-panel>
@@ -82,11 +85,11 @@
 
       <!-- Panel bawah: schematic diagram (UN.4) -->
       <calcite-shell-panel slot="panel-bottom" id="schematic-panel" layout="horizontal" height="l" resizable hidden>
-        <calcite-panel heading="Schematic diagram" description="Gulir = zoom · seret = geser · klik ganda = reset">
+        <calcite-panel heading="Schematic diagram" description="Network diagram sementara dari hasil trace">
+          <calcite-action slot="header-actions-end" id="zoom-schematic" icon="zoom-to-object" text="Zoom ke diagram"></calcite-action>
           <calcite-action slot="header-actions-end" id="close-schematic" icon="x" text="Tutup"></calcite-action>
           <calcite-notice id="schematic-notice" kind="info" scale="s"><div slot="message"></div></calcite-notice>
-          <div id="schematic-legend"></div>
-          <div id="schematic-svg"></div>
+          <div id="schematic-view"></div>
         </calcite-panel>
       </calcite-shell-panel>
 
