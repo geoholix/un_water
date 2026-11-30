@@ -1,5 +1,9 @@
 # Data
 
+**Schema lengkap** (field, tipe, domain, subtype/asset group, jumlah record): [`docs/SCHEMA.md`](SCHEMA.md) — dibuat otomatis (F0.2). Buat ulang: `npm start` → login GIS + Tiger → console browser `await app.dumpSchema()` (ditulis lewat `POST /api/dev/schema`, hanya localhost), atau `GIS_TOKEN=… TIGER_TOKEN=… node scripts/dump-schema.mjs`. Token aplikasi (client_credentials) tidak bisa membaca layanan privat ini.
+
+Jumlah record (1 Des 2026): UN — Water Device 360, Water Junction 169, Water Line 394, Water Network 11, Structure Boundary 10; Water Assembly, Structure Junction/Line, Dirty Areas dan tabel object = 0. Tiger — LeakEvent 26, PipeFailurePrediction 69, PipeConditionSnapshot 92, EstimateTimeToEvent 92, ConsumptionProfileAverage 144, ConsumptionProfilePoint_2026 1728.
+
 ## Utility Network — ArcGIS Enterprise Esri Indonesia (dicek 30 Nov 2026)
 
 - Web map: [UN_GeoInnovation2026 Water Network Trace](https://gis.esriindonesia.co.id/portal/home/item.html?id=feda138855b74b5cbe70bee7773cb0a1) (`feda138855b74b5cbe70bee7773cb0a1`)
@@ -55,4 +59,4 @@ Keduanya privat.
 
 **Join ke Utility Network:** `meter_globalid` = `globalid` Water Device (Service Connection, asset group 12), format lowercase tanpa `{}`; `asset_id` = `assetid` (mis. `Srvc-Cnnctn-8164`). Dipakai UN.3 (`app/impact.js`).
 
-Layer leak (Water_Main_Leak_and_Failure_Map_WFL1): 1 `LeakEvent`, 5 `PipeFailurePrediction`; tabel 3 `PipeConditionSnapshot`, 4 `PipeConditionSnapshot_EstimateTimeToEvent`. **Field schema belum dicatat** — tugas F0.2.
+Layer leak (Water_Main_Leak_and_Failure_Map_WFL1): 1 `LeakEvent`, 5 `PipeFailurePrediction`; tabel 3 `PipeConditionSnapshot`, 4 `PipeConditionSnapshot_EstimateTimeToEvent`. Field: lihat `SCHEMA.md`.

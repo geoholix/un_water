@@ -110,6 +110,17 @@ try {
   setStatus(configs.length ? "success" : "warning", `Terhubung ke ${net.title}. ${configs.length} trace configuration tersedia.`);
   window.app = { mapEl, webmap, un, configs, net };
 
+  // F0.2 — dump schema (console: `await app.dumpSchema()`) → docs/SCHEMA.md lewat server lokal
+  window.app.dumpSchema = async () => {
+    const [esriRequest] = await $arcgis.import(["@arcgis/core/request.js"]);
+    const { buildSchemaMarkdown, DEFAULT_SERVICES } = await import("./tools/schema-dump.js");
+    const services = DEFAULT_SERVICES.map((s, i) => (i === 0 && CONFIG.un?.serviceUrl ? { ...s, url: CONFIG.un.serviceUrl.replace(/\/$/, "") } : s));
+    const request = async (url, query) => (await esriRequest(url, { query: { f: "json", ...query }, responseType: "json" })).data;
+    const md = await buildSchemaMarkdown({ request, services, log: console.log });
+    const r = await fetch("/api/dev/schema", { method: "POST", headers: { "Content-Type": "text/markdown", "X-AquaTwin-Dev": "1" }, body: md });
+    return { ...(await r.json()), layers: (md.match(/^### /gm) || []).length };
+  };
+
   // UN.2 — panel trace
   const { setupTrace } = await import("./trace.js");
   const { setupImpact } = await import("./impact.js");

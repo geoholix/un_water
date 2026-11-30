@@ -2,7 +2,7 @@
 // Secret hanya dibaca di sini (dari .env) dan TIDAK pernah dikirim ke browser.
 // Jalankan: npm start  (Node 18+, tanpa dependensi tambahan) → http://localhost:8090
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,6 +73,25 @@ createServer(async (req, res) => {
       console.error("[gis]", e.message);
       return sendJson(res, 502, { error: e.message });
     }
+  }
+
+  // F0.2 — menulis docs/SCHEMA.md dari app yang sudah login (app.dumpSchema()). Hanya loopback + same-origin;
+  // header khusus memaksa preflight sehingga situs lain tidak bisa mengirim POST sederhana.
+  if (url.pathname === "/api/dev/schema" && req.method === "POST") {
+    const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+    const site = req.headers["sec-fetch-site"];
+    if (!loopback || (site && site !== "same-origin") || req.headers["x-aquatwin-dev"] !== "1") {
+      return sendJson(res, 403, { error: "forbidden" });
+    }
+    let body = "";
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 5_000_000) return sendJson(res, 413, { error: "terlalu besar" });
+    }
+    if (!body.startsWith("# Schema data")) return sendJson(res, 400, { error: "bukan markdown schema" });
+    await writeFile(join(REPO, "docs", "SCHEMA.md"), body);
+    console.log(`[schema] docs/SCHEMA.md ditulis (${body.length} karakter)`);
+    return sendJson(res, 200, { ok: true, bytes: body.length });
   }
 
   let rel = decodeURIComponent(url.pathname);
