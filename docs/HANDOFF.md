@@ -8,6 +8,8 @@
   - Uji pada Water Line OID 246 (Isolation Zone 4 West): Isolating Valve → 1 System Valve; Valve Isolation Impact → 97 fitur (18 Service Connection, 3 System Valve, 39 Water Line); Connected (Water Line OID 214) → 1135 elemen.
 - **UN.3 dampak isolasi — jalan di app (diuji di browser 1 Des).** `app/impact.js`, blok "Dampak isolasi" di panel trace (muncul untuk trace bertipe isolation). Valve ditutup = System Valve dari trace *Isolating Valve*; pelanggan = Service Connection dari trace *Valve Isolation Impact* (lokasi sama; trace yang belum dijalankan user dijalankan otomatis). Konsumsi 2026 dari tiger `ConsumptionProfilePoint_2026` (statistik sum/count per `meter_globalid`). KPI 4 kotak, daftar valve & pelanggan (klik → zoom), simbol merah (valve) & oranye (pelanggan) di peta. Hasil di `window.app.lastImpact`. Tombol "Login Tiger" bila belum login. Commit `003c1c6`.
   - Uji Water Line OID 246: 1 valve (Systm-Vlv-1446, OID 191), 18 pelanggan, 6.031 m³ (502,6 m³/bulan), semua pelanggan punya data 12 bulan. Hasil sama dari kedua konfigurasi. Cek silang: Srvc-Cnnctn-8299 = 752,332 m³ (query langsung tiger).
+- **UN.4 schematic — jalan (diuji di browser 1 Des).** `app/schematic.js`, blok "Schematic" (pilih template + tombol "Buat schematic") di panel trace, diagram di panel bawah (`calcite-shell-panel` slot `panel-bottom`). REST NetworkDiagramServer lewat `esriRequest` (SDK tidak punya kelas diagram): `createDiagramFromFeatures` (GlobalID hasil trace terakhir) → `diagrams/<nama>/queryDiagramContent` (addGeometries) → SVG (warna per network source, zoom roda, geser, klik ganda = reset). Diagram sementara dihapus (`deleteDiagram`) saat diganti/ditutup. Hasil di `window.app.lastDiagram` (`content.junctions/edges[].assocGlobalID` untuk UN.5). Commit `eba4e9c`.
+  - Uji Water Line OID 225, Valve Isolation Impact: 112 fitur → diagram 67 junction, 66 edge (Basic dan ExpandContainers sama: 79/78 untuk OID 226).
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -16,7 +18,8 @@
 
 ## Berikutnya
 - UN.3 (manual, tanpa AI): cocokkan angka Water Line OID 246 dengan trace di ArcGIS Pro (1 valve, 18 Service Connection) → lalu tandai ✅ di PLAN.
-- UN.4 — schematic `createDiagramFromTraceLocations` (spike).
+- UN.5 — sinkron diagram ↔ peta: klik elemen SVG (`data-gid` = assocGlobalID) → sorot fitur di peta; dan sebaliknya.
+- UN.4 lanjutan (opsional): layout skematik — template Basic mempertahankan geometri geografis (diagram memanjang). Cek operasi `applyLayout` / template lain di NetworkDiagramServer.
 - F0.2 — dump schema ke `docs/DATA.md`.
 
 ## Masalah / keputusan
@@ -34,7 +37,10 @@
 - **Join UN ↔ tiger:** `meter_globalid` (tiger, GUID lowercase tanpa `{}`) = `globalid` Water Device UN; `asset_id` = `assetid`. 144 Service Connection (asset group 12) = 144 meter × 12 bulan (1728 baris). Login Tiger lewat redirect memuat ulang halaman (trace hilang) — login dulu sebelum demo.
 - Login GIS saat uji memakai portaladmin; demo sebaiknya memakai user non-admin (UN.0).
 
+- **`createDiagramFromTraceLocations` tidak menjalankan trace**: dengan template Basic hanya memuat fitur titik awal (2 junction, 1 edge). Diagram dibuat dari GlobalID hasil trace (`createDiagramFromFeatures`); trace locations hanya cadangan. URL diagram: `.../UN_GeoInnovation2026_WaterNetwork/NetworkDiagramServer` (tanpa `MapServer`). `deleteDiagram` juga berlaku untuk diagram sementara.
+
 ## Cara cek cepat
 - `npm start` → http://localhost:8090 → login portal GIS → peta UN + notice hijau "Terhubung. 3 trace configuration tersedia."
 - Trace: pilih Valve Isolation Impact → klik pipa (titik hijau) → Jalankan trace → hasil biru di peta + daftar per asset group.
+- Schematic: setelah trace → "Buat schematic" → panel bawah berisi diagram + legenda.
 - Dampak: dengan Tiger login, blok "Dampak isolasi" menampilkan valve ditutup (merah), pelanggan (oranye) dan konsumsi 2026.
