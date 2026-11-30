@@ -99,10 +99,21 @@
         </calcite-panel>
       </calcite-shell-panel>
 
-      <!-- Panel kanan: AI Assistant (tahap 4) -->
+      <!-- Panel kanan: AI Assistant (F5.1) — AI Assistants ArcGIS Online (tiger), agent bawaan + custom agent (F5.2) -->
       <calcite-shell-panel slot="panel-end" id="assistant-panel" collapsed width="l">
-        <calcite-panel heading="Ask AquaTwin" description="AI Assistant ArcGIS Online">
-          <p class="note" style="padding: 12px">Tahap 4: komponen arcgis-assistant.</p>
+        <calcite-panel>
+          <arcgis-assistant
+            log-enabled
+            copy-enabled
+            reference-element="#un-map"
+            heading="Ask AquaTwin"
+            description="Tanya jaringan air dengan bahasa biasa."
+            entry-message="Halo! Saya bisa membawa peta ke lokasi atau fitur, menjawab pertanyaan tentang layer di peta, dan menjelaskan apa yang bisa saya bantu."
+          >
+            <arcgis-assistant-navigation-agent></arcgis-assistant-navigation-agent>
+            <arcgis-assistant-data-exploration-agent></arcgis-assistant-data-exploration-agent>
+            <arcgis-assistant-help-agent></arcgis-assistant-help-agent>
+          </arcgis-assistant>
         </calcite-panel>
       </calcite-shell-panel>
 

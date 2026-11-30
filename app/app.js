@@ -116,8 +116,7 @@ try {
   showApp(); // tampilkan pesan error di panel
 }
 
-// --- Panel AI Assistant (isi di tahap 4) ---
-$("toggle-assistant").addEventListener("click", () => {
-  const p = $("assistant-panel");
-  p.collapsed = !p.collapsed;
-});
+// --- F5.1 Panel AI Assistant (Ask AquaTwin) — setelah initAuth agar OAuth tiger sudah terdaftar ---
+const { setupAssistant } = await import("./assistant.js");
+const assistant = setupAssistant({ $, tigerPortalUrl: CONFIG.portalUrl });
+if (window.app) window.app.assistant = assistant;
