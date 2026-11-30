@@ -6,10 +6,10 @@ Web app ArcGIS Maps SDK for JavaScript 5.2 + Calcite: Utility Network trace, sch
 
 ```bash
 cp .env.example .env   # isi client ID / secret
-npm start              # http://localhost:5173
+npm start              # http://localhost:8090
 ```
 
-Redirect URI `http://localhost:5173` harus terdaftar di aplikasi OAuth tiger (ArcGIS Online) dan, bila login user dipakai, di portal Enterprise.
+Redirect URI `http://localhost:8090` harus terdaftar di aplikasi OAuth tiger (ArcGIS Online) dan, bila login user dipakai, di portal Enterprise.
 
 ## Struktur
 

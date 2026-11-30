@@ -1,6 +1,6 @@
 // Server lokal: menyajikan file statis + menukar client secret portal Enterprise (GIS) menjadi token aplikasi.
 // Secret hanya dibaca di sini (dari .env) dan TIDAK pernah dikirim ke browser.
-// Jalankan: npm start  (Node 18+, tanpa dependensi tambahan) → http://localhost:5173
+// Jalankan: npm start  (Node 18+, tanpa dependensi tambahan) → http://localhost:8090
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
@@ -19,7 +19,7 @@ if (existsSync(envPath)) {
     if (m) env[m[1]] ??= m[2].replace(/^["']|["']$/g, "");
   }
 }
-const PORT = Number(env.PORT || 5173);
+const PORT = Number(env.PORT || 8090);
 const TIGER_PORTAL_URL = (env.TIGER_PORTAL_URL || "https://tiger.maps.arcgis.com").replace(/\/$/, "");
 const GIS_PORTAL_URL = (env.GIS_PORTAL_URL || "https://gis.esriindonesia.co.id/portal").replace(/\/$/, "");
 const gisReady = Boolean(GIS_PORTAL_URL && env.GIS_CLIENT_ID && env.GIS_CLIENT_SECRET);
