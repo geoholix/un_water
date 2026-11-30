@@ -80,6 +80,7 @@ export async function buildAgent(app, { isolation = {} } = {}) {
     execute: async ({ assetId }) => {
       const found = await findFeatures(assetId);
       if (!found.length) return JSON.stringify({ ditemukan: 0, pesan: `Tidak ada fitur dengan asset ID seperti '${assetId}'.` });
+      app.agentContext = { tool: "cari_fitur", assetId: attr(found[0], "assetid"), layer: found[0].layer?.title };
       await zoomTo(found[0]);
       if (app.schematic?.highlightOnMap && found[0].layer) {
         const f = found[0];
@@ -144,6 +145,19 @@ export async function buildAgent(app, { isolation = {} } = {}) {
         tidakDitemukan: missing,
       };
       const impact = window.app?.lastImpact;
+      const title = cfg.title.toLowerCase();
+      app.agentContext = {
+        tool: "jalankan_trace",
+        kind:
+          title === impactCfg.toLowerCase() ? "dampak"
+          : title === isolatingCfg.toLowerCase() ? "isolasi"
+          : cfg.traceType === "connected" ? "terhubung"
+          : "lain",
+        assetId: titikAwal?.[0],
+        valve: cfg.traceType === "isolation" ? impact?.valves?.[0]?.assetId : undefined,
+        pelangganTerbesar:
+          cfg.traceType === "isolation" ? [...(impact?.customers ?? [])].sort((a, b) => (b.consumption2026_m3 ?? 0) - (a.consumption2026_m3 ?? 0))[0]?.assetId : undefined,
+      };
       if (cfg.traceType === "isolation" && impact) {
         out.dampakIsolasi = {
           valveDitutup: impact.valves.map((v) => v.assetId ?? `OID ${v.objectId}`),
@@ -181,6 +195,7 @@ export async function buildAgent(app, { isolation = {} } = {}) {
       await schematic.create({ layout: layout ?? "SmartTreeDiagramLayout" });
       const d = schematic.state.diagram;
       if (!d) return JSON.stringify({ error: "Diagram gagal dibuat (lihat pesan di panel schematic)." });
+      app.agentContext = { ...(app.agentContext ?? {}), tool: "buat_schematic", layout: layout ?? "SmartTreeDiagramLayout" };
       return JSON.stringify({ junction: d.junctionCount, edge: d.edgeCount, container: d.containerCount ?? 0, layout: schematic.state.layout?.label });
     },
   });
@@ -225,4 +240,34 @@ Cara kerja:
       buat_schematic: async () => schematicTool,
     },
   });
+}
+
+/**
+ * Tiga pertanyaan lanjutan menurut tool terakhir yang dijalankan agent (app.agentContext).
+ * Berbasis aturan (tanpa panggilan model tambahan) agar cepat dan selalu bisa dijawab oleh tool yang ada.
+ * @param {object} [ctx] app.agentContext
+ * @returns {string[] | null} null bila belum ada konteks fitur
+ */
+export function followUpPrompts(ctx) {
+  const id = ctx?.assetId;
+  if (!id) return null;
+  const isPipe = /-mn-|-ln-|pipe|main|line/i.test(`${id} ${ctx.layer ?? ""}`) || ctx.tool === "jalankan_trace";
+  const dampak = `Jika pipa ${id} pecah, siapa yang kehilangan air?`;
+  const isolasi = `Valve mana yang harus ditutup untuk mengisolasi ${id}?`;
+  const terhubung = `Apa saja yang terhubung dengan ${id}?`;
+  const schematic = "Buat schematic diagram dari hasil trace itu.";
+  const keValve = ctx.valve ? `Bawa peta ke valve ${ctx.valve}.` : null;
+  const kePelanggan = ctx.pelangganTerbesar ? `Bawa peta ke pelanggan ${ctx.pelangganTerbesar}.` : null;
+
+  let list;
+  if (ctx.tool === "buat_schematic") {
+    list = ["Buat ulang schematic dengan layout Force Directed.", ctx.kind === "dampak" ? isolasi : dampak, keValve ?? terhubung];
+  } else if (ctx.tool === "jalankan_trace") {
+    if (ctx.kind === "dampak") list = [isolasi, schematic, keValve ?? kePelanggan ?? terhubung];
+    else if (ctx.kind === "isolasi") list = [dampak, schematic, keValve ?? terhubung];
+    else list = [dampak, isolasi, schematic];
+  } else {
+    list = isPipe ? [dampak, isolasi, terhubung] : [terhubung, isolasi, `Buat schematic diagram jaringan yang terhubung dengan ${id}.`];
+  }
+  return list.filter(Boolean).slice(0, 3);
 }

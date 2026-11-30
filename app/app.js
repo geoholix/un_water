@@ -149,15 +149,16 @@ try {
 // --- F5.1 Panel AI Assistant (Ask AquaTwin) — setelah initAuth agar OAuth tiger sudah terdaftar ---
 // Custom agent AquaTwin Network (F5.2): butuh Utility Network yang sudah dimuat
 const { setupAssistant } = await import("./assistant.js");
-let agent = null, agentId = null;
+let agent = null, agentId = null, followUps = null;
 if (window.app?.trace) {
   try {
     const mod = await import("./un-agent.js");
     agent = await mod.buildAgent(window.app, { isolation: CONFIG.un?.isolation });
     agentId = mod.AGENT_ID;
+    followUps = () => mod.followUpPrompts(window.app.agentContext);
   } catch (err) {
     console.error("[assistant] agent gagal dibuat", err);
   }
 }
-const assistant = setupAssistant({ $, tigerPortalUrl: CONFIG.portalUrl, agent, agentId, mapEl });
+const assistant = setupAssistant({ $, tigerPortalUrl: CONFIG.portalUrl, agent, agentId, mapEl, followUps });
 if (window.app) window.app.assistant = assistant;

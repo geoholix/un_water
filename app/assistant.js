@@ -23,8 +23,9 @@ const SUGGESTED_PROMPTS = [
  * @param {object} [opts.agent] custom agent (SkillAgent) — semua pesan diarahkan ke agent ini
  * @param {string} [opts.agentId]
  * @param {object} [opts.mapEl] arcgis-map: padding kanan mengikuti panel asisten
+ * @param {() => string[] | null} [opts.followUps] pertanyaan lanjutan setelah jawaban selesai (null → SUGGESTED_PROMPTS)
  */
-export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null, mapEl = null }) {
+export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null, mapEl = null, followUps = null }) {
   const panel = $("assistant-panel");
   const toggleBtn = $("toggle-assistant");
   let assistant = document.querySelector("arcgis-assistant");
@@ -47,6 +48,16 @@ export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null
 
   function configure(el) {
     el.suggestedPrompts = SUGGESTED_PROMPTS;
+    // Setelah jawaban selesai tampilkan 3 pertanyaan lanjutan; sembunyikan selama menunggu jawaban
+    el.keepSuggestedPrompts = true;
+    el.addEventListener("arcgisSubmit", () => (el.suggestedPrompts = []));
+    el.addEventListener("arcgisPromptSelect", () => (el.suggestedPrompts = []));
+    el.addEventListener("arcgisResponse", (evt) => {
+      if (evt.detail?.error) return;
+      const asked = new Set((el.messages?.toArray?.() ?? []).filter((m) => m.role === "user").map((m) => m.content?.trim().toLowerCase()));
+      const next = (followUps?.() ?? SUGGESTED_PROMPTS).filter((p) => !asked.has(p.toLowerCase()));
+      el.suggestedPrompts = next.slice(0, 3);
+    });
     if (agent) {
       const agentEl = document.createElement("arcgis-assistant-agent");
       agentEl.agent = agent;
