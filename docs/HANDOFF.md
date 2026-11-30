@@ -6,6 +6,8 @@
 - **F0.1 / UN.1 diuji di browser (1 Des) — jalan.** Login user portal GIS → peta UN tampil, notice hijau "Terhubung. 3 trace configuration tersedia." (Valve Isolation Impact, Isolating Valve — isolation; Connected — connected). Footer "Tiger: belum login · GIS: user". Commit `1d5d779`.
 - **UN.2 panel trace — jalan (diuji di browser 1 Des).** `app/trace.js`: mode klik Titik awal/Barrier (`un.createTraceLocation`, `percentAlong` dari titik klik pada pipa), pilih named trace configuration, `un.trace()`, ringkasan per layer → asset group (jumlah fitur unik per GlobalID), sorot fitur hasil di peta, zoom ke hasil, hapus. Popup peta dimatikan (`popup-disabled`), `view.padding.left` = lebar panel. Hasil terakhir di `window.app.lastTrace` (untuk agent F5.2). Commit `42c1803`.
   - Uji pada Water Line OID 246 (Isolation Zone 4 West): Isolating Valve → 1 System Valve; Valve Isolation Impact → 97 fitur (18 Service Connection, 3 System Valve, 39 Water Line); Connected (Water Line OID 214) → 1135 elemen.
+- **UN.3 dampak isolasi — jalan di app (diuji di browser 1 Des).** `app/impact.js`, blok "Dampak isolasi" di panel trace (muncul untuk trace bertipe isolation). Valve ditutup = System Valve dari trace *Isolating Valve*; pelanggan = Service Connection dari trace *Valve Isolation Impact* (lokasi sama; trace yang belum dijalankan user dijalankan otomatis). Konsumsi 2026 dari tiger `ConsumptionProfilePoint_2026` (statistik sum/count per `meter_globalid`). KPI 4 kotak, daftar valve & pelanggan (klik → zoom), simbol merah (valve) & oranye (pelanggan) di peta. Hasil di `window.app.lastImpact`. Tombol "Login Tiger" bila belum login. Commit `003c1c6`.
+  - Uji Water Line OID 246: 1 valve (Systm-Vlv-1446, OID 191), 18 pelanggan, 6.031 m³ (502,6 m³/bulan), semua pelanggan punya data 12 bulan. Hasil sama dari kedua konfigurasi. Cek silang: Srvc-Cnnctn-8299 = 752,332 m³ (query langsung tiger).
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -13,9 +15,9 @@
 - (kosong)
 
 ## Berikutnya
-- UN.3 — Valve Isolation Impact: valve ditutup, pelanggan terdampak (Service Connection), join konsumsi tiger; cocokkan angka dengan trace di Pro
-- F0.2 — dump schema ke `docs/DATA.md`
-- Uji login Tiger (OAuth user) saat menyentuh AI Assistant / data analitik.
+- UN.3 (manual, tanpa AI): cocokkan angka Water Line OID 246 dengan trace di ArcGIS Pro (1 valve, 18 Service Connection) → lalu tandai ✅ di PLAN.
+- UN.4 — schematic `createDiagramFromTraceLocations` (spike).
+- F0.2 — dump schema ke `docs/DATA.md`.
 
 ## Masalah / keputusan
 - **Portal GIS memakai login OAuth user** (`initAuth({ gisUserLogin: true })`), bukan token aplikasi. Token aplikasi `client_credentials` dari `server.mjs` selalu ditolak portal: `498 Invalid token — Invalid Referer` — dari halaman localhost, tanpa Referer, dengan daftar referrer app diisi `localhost:8090` maupun dikosongkan, dan dengan header Referer saat meminta token (dibatalkan; jangan kirim Referer buatan). Penyebab pasti belum diketahui (kemungkinan konfigurasi portal/Web Adaptor di VM). Endpoint `/api/gis-token` masih ada tetapi tidak dipakai.
@@ -28,9 +30,11 @@
 
 - **Named trace configuration mengabaikan `resultTypes` dari klien** (respons `resultTypes: []`, `aggregatedGeometry` kosong) → sorotan peta memakai `un.getObjectIdsFromElements()` + `queryFeatures` per layer.
 - **Isolating Valve gagal "No valid subnetwork controllers found"** pada pipa dengan `isolationsubnetworkname = Unknown` (mis. Water Line OID 214) — data/topologi (UN.0), bukan bug app. Pilih segmen demo yang punya isolation zone.
-- Isolating Valve memberi 1 valve, sedangkan Valve Isolation Impact memberi 3 System Valve untuk pipa yang sama — cek di Pro saat UN.3.
+- Isolating Valve memberi 1 valve, Valve Isolation Impact memberi 3 System Valve untuk pipa yang sama: Impact juga memuat valve di dalam area terisolasi, jadi "valve ditutup" diambil dari Isolating Valve.
+- **Join UN ↔ tiger:** `meter_globalid` (tiger, GUID lowercase tanpa `{}`) = `globalid` Water Device UN; `asset_id` = `assetid`. 144 Service Connection (asset group 12) = 144 meter × 12 bulan (1728 baris). Login Tiger lewat redirect memuat ulang halaman (trace hilang) — login dulu sebelum demo.
 - Login GIS saat uji memakai portaladmin; demo sebaiknya memakai user non-admin (UN.0).
 
 ## Cara cek cepat
 - `npm start` → http://localhost:8090 → login portal GIS → peta UN + notice hijau "Terhubung. 3 trace configuration tersedia."
 - Trace: pilih Valve Isolation Impact → klik pipa (titik hijau) → Jalankan trace → hasil biru di peta + daftar per asset group.
+- Dampak: dengan Tiger login, blok "Dampak isolasi" menampilkan valve ditutup (merah), pelanggan (oranye) dan konsumsi 2026.

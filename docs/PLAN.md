@@ -45,7 +45,7 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 | ID | Tugas | Kriteria selesai | Status |
 | --- | --- | --- | --- |
 | UN.2 | Panel trace: titik awal & barrier (klik peta), pilih konfigurasi, jalankan, hasil per asset group + sorot di peta | Isolating Valve dan Connected jalan dari app | ✅ (42c1803) |
-| UN.3 | Valve Isolation Impact → valve ditutup, pelanggan terdampak, konsumsi (join tiger) | Angka sama dengan trace di Pro | ⏳ |
+| UN.3 | Valve Isolation Impact → valve ditutup, pelanggan terdampak, konsumsi (join tiger) | Angka sama dengan trace di Pro | 🔄 jalan di app (003c1c6); belum dicocokkan dengan Pro |
 | UN.4 | Schematic: `createDiagramFromTraceLocations` (template Basic/ExpandContainers) → tampil di panel | Diagram hasil trace tampil | ⏳ (spike 1 hari; cadangan: gambar export dari Pro) |
 | UN.5 | Sinkron diagram ↔ peta | Klik elemen diagram menyorot fitur di peta | ⏳ |
 

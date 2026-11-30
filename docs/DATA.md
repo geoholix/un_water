@@ -47,4 +47,10 @@ Feature service:
 - https://services8.arcgis.com/mpSDBlkEzjS62WgX/arcgis/rest/services/Water_Main_Leak_and_Failure_Map_WFL1/FeatureServer
 - https://services8.arcgis.com/mpSDBlkEzjS62WgX/arcgis/rest/services/Water_Consumption_Analytics_Map_WFL1/FeatureServer
 
-Keduanya privat. **Field schema belum dicatat** — tugas F0.2.
+Keduanya privat.
+
+**Konsumsi (Water_Consumption_Analytics_Map_WFL1):** layer 0 `ConsumptionProfileAverage_2026_Annual_ClustersOutliers` (144 titik; `SOURCE_ID`, `avg_total_m3`, `COType`, LMi*), layer 3 `ConsumptionProfilePoint_2026` (1728 = 144 meter × 12 bulan; `meter_globalid`, `asset_id`, `dma_id`, `period_id` `YYYY-MM`, `total_m3`, `daily_avg_m3`, `night_avg_m3`, `anomaly_score`, …). SR 3857.
+
+**Join ke Utility Network:** `meter_globalid` = `globalid` Water Device (Service Connection, asset group 12), format lowercase tanpa `{}`; `asset_id` = `assetid` (mis. `Srvc-Cnnctn-8164`). Dipakai UN.3 (`app/impact.js`).
+
+Layer leak (Water_Main_Leak_and_Failure_Map_WFL1): 1 `LeakEvent`, 5 `PipeFailurePrediction`; tabel 3 `PipeConditionSnapshot`, 4 `PipeConditionSnapshot_EstimateTimeToEvent`. **Field schema belum dicatat** — tugas F0.2.
