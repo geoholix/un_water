@@ -1,0 +1,61 @@
+// AquaTwin — halaman Network: peta Utility Network (ArcGIS Enterprise) + trace + schematic + AI Assistant
+const CONFIG = window.APP_CONFIG;
+
+const [esriConfig, WebMap, Portal] = await $arcgis.import([
+  "@arcgis/core/config.js",
+  "@arcgis/core/WebMap.js",
+  "@arcgis/core/portal/Portal.js",
+]);
+esriConfig.portalUrl = CONFIG.portalUrl;
+
+const $ = (id) => document.getElementById(id);
+const setStatus = (kind, text) => {
+  const n = $("un-status");
+  n.kind = kind;
+  n.querySelector("[slot=message]").textContent = text;
+};
+
+// --- Login: tiger (user) + token aplikasi portal GIS ---
+const { initAuth } = await import("./auth.js");
+const auth = await initAuth({ gisServiceUrls: [CONFIG.gis.unFeatureServer] });
+$("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
+
+// --- Web map UN dari portal Enterprise ---
+const mapEl = $("un-map");
+const gisPortal = new Portal({ url: CONFIG.gis.portalUrl });
+const webmap = new WebMap({ portalItem: { id: CONFIG.gis.unWebMapId, portal: gisPortal } });
+mapEl.map = webmap;
+await mapEl.viewOnReady();
+
+mapEl.view.on("pointer-move", (evt) => {
+  const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
+  if (pt) $("coords").textContent = `Lon ${pt.longitude?.toFixed(5)}, Lat ${pt.latitude?.toFixed(5)}`;
+});
+
+// --- Utility Network: muat dan tampilkan named trace configuration ---
+try {
+  await webmap.load();
+  const un = webmap.utilityNetworks?.at(0);
+  if (!un) throw new Error("Web map tidak berisi Utility Network (cek item & sharing trace configuration).");
+  await un.load();
+  const configs = un.sharedNamedTraceConfigurations ?? [];
+  const list = $("trace-configs");
+  for (const c of configs) {
+    const item = document.createElement("calcite-list-item");
+    item.label = c.title;
+    item.description = c.traceType ?? "";
+    item.value = c.globalId;
+    list.appendChild(item);
+  }
+  setStatus("success", `Terhubung. ${configs.length} trace configuration tersedia.`);
+  window.app = { mapEl, webmap, un, configs };
+} catch (err) {
+  console.error("[un]", err);
+  setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);
+}
+
+// --- Panel AI Assistant (isi di tahap 4) ---
+$("toggle-assistant").addEventListener("click", () => {
+  const p = $("assistant-panel");
+  p.collapsed = !p.collapsed;
+});

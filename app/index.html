@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>AquaTwin — Network</title>
+    <script src="./config.js"></script>
+    <!-- ArcGIS Maps SDK for JavaScript 5.2: Core API + Map components + Calcite + AI components -->
+    <script type="module" src="https://js.arcgis.com/5.2/"></script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <calcite-shell content-behind>
+      <calcite-navigation slot="header">
+        <calcite-navigation-logo slot="logo" heading="AquaTwin" description="Water Network Intelligence" icon="utility-network"></calcite-navigation-logo>
+        <calcite-menu slot="content-center" label="Halaman">
+          <calcite-menu-item text="Command Center" icon-start="dashboard" disabled></calcite-menu-item>
+          <calcite-menu-item text="Network" icon-start="utility-network-trace" active></calcite-menu-item>
+          <calcite-menu-item text="Digital Twin" icon-start="globe" disabled></calcite-menu-item>
+          <calcite-menu-item text="Analytics" icon-start="graph-bar" disabled></calcite-menu-item>
+        </calcite-menu>
+        <div slot="content-end" class="header-tools">
+          <calcite-button id="toggle-assistant" appearance="outline" icon-start="speech-bubbles">Ask AquaTwin</calcite-button>
+        </div>
+      </calcite-navigation>
+
+      <!-- Panel kiri: Utility Network trace -->
+      <calcite-shell-panel slot="panel-start" id="trace-panel" width="m">
+        <calcite-panel heading="Utility Network trace" description="UN_GeoInnovation2026 Water Network">
+          <calcite-block heading="Koneksi" expanded>
+            <calcite-notice id="un-status" open kind="info" scale="s"><div slot="message">Memuat Utility Network…</div></calcite-notice>
+          </calcite-block>
+          <calcite-block heading="Trace configuration" expanded>
+            <calcite-list id="trace-configs" selection-mode="single" label="Trace configuration"></calcite-list>
+          </calcite-block>
+          <calcite-block heading="Titik awal & barrier" expanded>
+            <p class="note">Tahap 2: klik pipa atau device di peta untuk menambah titik awal.</p>
+            <calcite-button width="full" disabled icon-start="play">Jalankan trace</calcite-button>
+          </calcite-block>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <!-- Panel kanan: AI Assistant (tahap 4) -->
+      <calcite-shell-panel slot="panel-end" id="assistant-panel" collapsed width="l">
+        <calcite-panel heading="Ask AquaTwin" description="AI Assistant ArcGIS Online">
+          <p class="note" style="padding: 12px">Tahap 4: komponen arcgis-assistant.</p>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <arcgis-map id="un-map">
+        <arcgis-zoom slot="top-left"></arcgis-zoom>
+        <arcgis-home slot="top-left"></arcgis-home>
+        <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
+        <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
+        <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
+      </arcgis-map>
+
+      <div slot="footer" id="status-bar">
+        <span id="auth-label">Login: –</span>
+        <span id="coords">–</span>
+      </div>
+    </calcite-shell>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

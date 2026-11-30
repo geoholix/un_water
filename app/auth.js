@@ -1,0 +1,83 @@
+// Autentikasi di browser:
+//  - Tiger (ArcGIS Online): OAuth 2.0 user — dibutuhkan AI Assistant dan data leak/consumption.
+//  - GIS (ArcGIS Enterprise Esri Indonesia): di localhost memakai token aplikasi dari server.mjs;
+//    di domain lain (atau gisUserLogin: true) login OAuth user portal Enterprise.
+const [IdentityManager, OAuthInfo] = await $arcgis.import([
+  "@arcgis/core/identity/IdentityManager.js",
+  "@arcgis/core/identity/OAuthInfo.js",
+]);
+
+/**
+ * @param {object} opts
+ * @param {string[]} [opts.gisServiceUrls] URL service di portal GIS yang perlu token
+ * @param {boolean} [opts.requireTigerSignIn] paksa login Tiger di awal (AI Assistant)
+ * @param {boolean} [opts.gisUserLogin] paksa login user di portal GIS (mis. untuk trace dengan lisensi user)
+ */
+export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false } = {}) {
+  let cfg;
+  try {
+    cfg = await fetch("./api/auth-config").then((r) => r.json());
+  } catch {
+    console.warn("[auth] /api/auth-config tidak tersedia — jalankan app dengan `npm start`.");
+    return { tigerSignedIn: false, gis: false };
+  }
+
+  // --- Tiger ---
+  let tigerSignedIn = false;
+  if (cfg.tiger.clientId) {
+    const info = new OAuthInfo({ appId: cfg.tiger.clientId, portalUrl: cfg.tiger.portalUrl, popup: false, flowType: "authorization-code" });
+    IdentityManager.registerOAuthInfos([info]);
+    const sharing = `${cfg.tiger.portalUrl}/sharing`;
+    try {
+      await IdentityManager.checkSignInStatus(sharing);
+      tigerSignedIn = true;
+    } catch {
+      if (requireTigerSignIn) {
+        await IdentityManager.getCredential(sharing);
+        tigerSignedIn = true;
+      }
+    }
+  }
+
+  // --- GIS (Enterprise) ---
+  let gis = false;
+  let gisMode = null;
+  const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  if (cfg.gis.clientId && (gisUserLogin || !isLocal)) {
+    const info = new OAuthInfo({ appId: cfg.gis.clientId, portalUrl: cfg.gis.portalUrl, popup: false, flowType: "authorization-code" });
+    IdentityManager.registerOAuthInfos([info]);
+    const sharing = `${cfg.gis.portalUrl}/sharing`;
+    try {
+      await IdentityManager.checkSignInStatus(sharing);
+    } catch {
+      await IdentityManager.getCredential(sharing);
+    }
+    gis = true;
+    gisMode = "user";
+  } else if (cfg.gis.available) {
+    const register = async () => {
+      const t = await fetch("./api/gis-token").then((r) => (r.ok ? r.json() : r.json().then((j) => Promise.reject(j.error))));
+      const servers = new Set([`${t.portalUrl}/sharing/rest`]);
+      for (const u of gisServiceUrls) {
+        const i = u.indexOf("/rest/services");
+        if (i > 0) servers.add(u.slice(0, i + "/rest/services".length));
+      }
+      for (const server of servers) IdentityManager.registerToken({ server, token: t.token, expires: t.expires, ssl: true });
+      setTimeout(() => register().catch((e) => console.warn("[auth] refresh token GIS gagal", e)), Math.max(60_000, t.expires - Date.now() - 10 * 60_000));
+    };
+    try {
+      await register();
+      gis = true;
+      gisMode = "app";
+    } catch (e) {
+      console.warn("[auth] token GIS gagal:", e);
+    }
+  }
+
+  return { tigerSignedIn, gis, gisMode, tigerPortalUrl: cfg.tiger.portalUrl, gisPortalUrl: cfg.gis.portalUrl };
+}
+
+export async function signOut() {
+  IdentityManager.destroyCredentials();
+  location.reload();
+}

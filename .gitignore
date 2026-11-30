@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+
+# Alat bantu lokal (tidak dipublikasikan)
+CLAUDE.md
+.claude/
+*.local.md
+
+# Python
+.venv/
+__pycache__/
