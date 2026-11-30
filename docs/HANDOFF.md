@@ -7,7 +7,12 @@
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
 ## Sedang dikerjakan
-- F0.1 / UN.1 — **belum diuji di browser.** Langkah: `npm start`, buka http://localhost:8090, login tiger, cek panel "Koneksi" dan daftar trace configuration. Catat error console di bawah.
+- F0.1 / UN.1 — **diuji di browser 1 Des: terblokir token GIS.** App tampil (shell, header, panel), footer "Tiger belum login · GIS app", tetapi web map UN tidak termuat dan muncul dialog login IdentityManager untuk item `feda1388…`.
+  - Penyebab: token aplikasi dari `/api/gis-token` (client_credentials) **ditolak portal GIS: `498 Invalid token — Error validating token: Invalid Referer`**, baik dari halaman (Referer `http://localhost:8090/`) maupun tanpa Referer. Berlaku untuk `portals/self`, item web map, item service, dan FeatureServer. SDK lalu mengulang tanpa token → item 403 → prompt login.
+  - Dugaan kuat: app OAuth di portal GIS membatasi *allowed referrer URLs / redirect URIs* ke port lama `http://localhost:5173` (port diganti ke 8090 di `e3272ae`).
+  - Tindakan (manual, di portal GIS oleh pemilik app): buka item aplikasi `GIS_CLIENT_ID` → Settings → Registered info → tambah `http://localhost:8090` (dan `http://127.0.0.1:8090`) ke allowed referrers/redirect URIs. Lalu uji ulang: cek `portals/self` dengan token → tidak 498, lalu notice "Terhubung. N trace configuration tersedia."
+  - Bila setelah itu item masih 403: token aplikasi tidak punya akses ke item privat → share web map + service ke grup yang bisa diakses app, atau pakai `initAuth({ gisUserLogin: true })`.
+  - Tiger OAuth belum diuji (perlu login manual oleh pemilik akun).
 
 ## Berikutnya
 - UN.2 — panel trace (titik awal/barrier dari klik peta, jalankan trace, hasil per asset group)
