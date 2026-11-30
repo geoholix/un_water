@@ -15,9 +15,10 @@ const setStatus = (kind, text) => {
   n.querySelector("[slot=message]").textContent = text;
 };
 
-// --- Login: tiger (user) + token aplikasi portal GIS ---
+// --- Login: tiger (user) + login OAuth user portal GIS ---
+// Token aplikasi GIS ditolak portal ("Invalid Referer", lihat docs/HANDOFF.md) → login user, seperti fallback economicimpact.
 const { initAuth } = await import("./auth.js");
-const auth = await initAuth({ gisServiceUrls: [CONFIG.gis.unFeatureServer] });
+const auth = await initAuth({ gisServiceUrls: [CONFIG.gis.unFeatureServer], gisUserLogin: true });
 $("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
 
 // --- Web map UN dari portal Enterprise ---
