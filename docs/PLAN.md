@@ -13,6 +13,7 @@ Status per 1 Des 2026. Ringkas: app web kode (ArcGIS Maps SDK for JavaScript 5.2
 | What-if | Trace live ke Utility Network (named trace configuration), bukan hasil simpanan. Hasil simpanan hanya cadangan. |
 | UI | Mockup AquaTwin (3 layar) + warna Esri Indonesia (`#0079c2`, gradasi `#34ac46`→`#0079c2`, sudut kotak). |
 | Git | Commit atas nama Khairul Amri, pesan tanpa trailer/atribusi alat. |
+| Service sumber | Service UN dan tiger yang ada dipakai apa adanya (tanpa ubah schema/data). Data turunan (risk score, hot spot, fixture) dihitung di app atau dipublish sebagai service baru, di-join lewat `asset_globalid` / `asset_id`. |
 
 ## Aturan kerja
 
