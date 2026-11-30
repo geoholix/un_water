@@ -27,10 +27,10 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 ### F0 — Setup dan koneksi
 | ID | Tugas | Kriteria selesai | Status |
 | --- | --- | --- | --- |
-| F0.1 | Kerangka app: `server.mjs`, `auth.js` (tiger + GIS), `index.html` shell Calcite, `config.js` | `npm start` → peta UN tampil di localhost:8090 | 🔄 kode ada (commit 4f2c181, e3272ae); belum diuji di browser |
+| F0.1 | Kerangka app: `server.mjs`, `auth.js` (tiger + GIS), `index.html` shell Calcite, `config.js` | `npm start` → peta UN tampil di localhost:8090 | ✅ (login user GIS) |
 | F0.2 | Dump schema semua layer UN dan tiger ke `docs/DATA.md` (script Node/Python) | Field, tipe, domain, jumlah record tercatat | ⏳ |
 | UN.0 | Akses dan lisensi: user demo (bukan portaladmin), user type extension untuk diagram, topologi tervalidasi | Trace jalan di Map Viewer untuk user demo; Dirty Areas kosong di area demo | ⏳ |
-| UN.1 | Load web map UN + objek UtilityNetwork + daftar trace configuration | Panel menampilkan 3 konfigurasi | 🔄 kode ada, belum diuji |
+| UN.1 | Load web map UN + objek UtilityNetwork + daftar trace configuration | Panel menampilkan 3 konfigurasi | ✅ |
 
 ### F1 — Data analitik (ArcGIS Pro / notebook)
 | ID | Tugas | Kriteria selesai | Status |
@@ -44,7 +44,7 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 ### F2 — Halaman Network (Utility Network)
 | ID | Tugas | Kriteria selesai | Status |
 | --- | --- | --- | --- |
-| UN.2 | Panel trace: titik awal & barrier (klik peta), pilih konfigurasi, jalankan, hasil per asset group + sorot di peta | Isolating Valve dan Connected jalan dari app | ⏳ |
+| UN.2 | Panel trace: titik awal & barrier (klik peta), pilih konfigurasi, jalankan, hasil per asset group + sorot di peta | Isolating Valve dan Connected jalan dari app | ✅ (42c1803) |
 | UN.3 | Valve Isolation Impact → valve ditutup, pelanggan terdampak, konsumsi (join tiger) | Angka sama dengan trace di Pro | ⏳ |
 | UN.4 | Schematic: `createDiagramFromTraceLocations` (template Basic/ExpandContainers) → tampil di panel | Diagram hasil trace tampil | ⏳ (spike 1 hari; cadangan: gambar export dari Pro) |
 | UN.5 | Sinkron diagram ↔ peta | Klik elemen diagram menyorot fitur di peta | ⏳ |
