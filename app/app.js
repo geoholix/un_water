@@ -72,6 +72,14 @@ try {
       if (!webmap.basemap || themeBasemaps.has(webmap.basemap.id)) webmap.basemap = basemapFor(t);
     });
   }
+  // Mode gelap: simbologi jaringan (garis hitam) tenggelam di basemap gelap → glow terang di layer UN
+  const NETWORK_GLOW = "drop-shadow(0px, 0px, 1.5px, #ffffff) drop-shadow(0px, 0px, 3px, #4fa8e0)";
+  const applyNetworkGlow = (t) =>
+    webmap.allLayers.forEach((l) => {
+      if (l.type === "feature" && un.isUtilityLayer(l)) l.effect = t === "dark" ? NETWORK_GLOW : null;
+    });
+  applyNetworkGlow(getTheme());
+  onThemeChange(applyNetworkGlow);
   await mapEl.viewOnReady();
   // Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
   const { top, right, bottom } = mapEl.view.padding; // padding adalah Accessor: salin properti satu per satu
