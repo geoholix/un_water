@@ -61,10 +61,17 @@ try {
     consumptionLayerUrl: CONFIG.tiger.consumptionLayerUrl,
     signedIn: () => !!IdentityManager.findCredential(`${CONFIG.portalUrl}/sharing`),
   };
-  let impact;
-  window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult: (t) => impact?.update(t) });
+  let impact, schematic;
+  const onResult = (t) => {
+    impact?.update(t);
+    schematic?.update(t);
+  };
+  window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult });
   // UN.3 — dampak isolasi (valve ditutup, pelanggan terdampak, konsumsi tiger)
   impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger });
+  // UN.4 — schematic diagram dari trace terakhir (NetworkDiagramServer REST)
+  const { setupSchematic } = await import("./schematic.js");
+  schematic = setupSchematic({ webmap, un, $, trace: window.app.trace, diagramServer: CONFIG.gis.diagramServer });
 } catch (err) {
   console.error("[un]", err);
   setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);

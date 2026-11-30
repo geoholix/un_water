@@ -64,6 +64,12 @@
             <p class="list-heading"><span class="swatch swatch-customer"></span>Pelanggan terdampak</p>
             <calcite-list id="impact-customers" label="Pelanggan terdampak" scale="s"></calcite-list>
           </calcite-block>
+          <calcite-block heading="Schematic" description="Diagram sementara dari trace terakhir" expanded>
+            <calcite-label scale="s">Template diagram
+              <calcite-select id="schematic-template" scale="s" label="Template diagram"></calcite-select>
+            </calcite-label>
+            <calcite-button id="make-schematic" width="full" icon-start="diagram" disabled>Buat schematic</calcite-button>
+          </calcite-block>
         </calcite-panel>
       </calcite-shell-panel>
 
@@ -71,6 +77,16 @@
       <calcite-shell-panel slot="panel-end" id="assistant-panel" collapsed width="l">
         <calcite-panel heading="Ask AquaTwin" description="AI Assistant ArcGIS Online">
           <p class="note" style="padding: 12px">Tahap 4: komponen arcgis-assistant.</p>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <!-- Panel bawah: schematic diagram (UN.4) -->
+      <calcite-shell-panel slot="panel-bottom" id="schematic-panel" layout="horizontal" height="l" resizable hidden>
+        <calcite-panel heading="Schematic diagram" description="Gulir = zoom · seret = geser · klik ganda = reset">
+          <calcite-action slot="header-actions-end" id="close-schematic" icon="x" text="Tutup"></calcite-action>
+          <calcite-notice id="schematic-notice" kind="info" scale="s"><div slot="message"></div></calcite-notice>
+          <div id="schematic-legend"></div>
+          <div id="schematic-svg"></div>
         </calcite-panel>
       </calcite-shell-panel>
 
