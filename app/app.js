@@ -2,6 +2,25 @@
 // Sumber Utility Network dikonfigurasi di config.js (un.serviceUrl); lihat app/un-source.js.
 const CONFIG = window.APP_CONFIG;
 
+// --- Layar loading (#app-loader di index.html): shell disembunyikan sampai komponen terdefinisi & peta siap ---
+const loaderText = (text) => {
+  const el = document.getElementById("app-loader-text");
+  if (el) el.textContent = text;
+};
+let appShown = false;
+async function showApp() {
+  if (appShown) return;
+  appShown = true;
+  await Promise.race([customElements.whenDefined("calcite-shell"), new Promise((r) => setTimeout(r, 5000))]);
+  document.body.classList.add("app-ready");
+  const loader = document.getElementById("app-loader");
+  loader?.classList.add("hide");
+  setTimeout(() => loader?.remove(), 400);
+}
+// Cadangan: jangan biarkan layar loading selamanya (mis. CDN lambat / error tak tertangkap)
+setTimeout(showApp, 45_000);
+window.addEventListener("error", () => showApp());
+
 const [esriConfig] = await $arcgis.import(["@arcgis/core/config.js"]);
 esriConfig.portalUrl = CONFIG.portalUrl;
 
@@ -20,12 +39,14 @@ try {
 
   // --- Login: tiger (user) + login OAuth user di portal pemilik service UN ---
   // Token aplikasi GIS ditolak portal ("Invalid Referer", lihat docs/HANDOFF.md) → login user.
+  loaderText("Menghubungkan ke portal…");
   const gisPortalUrl = await resolvePortalUrl(serviceUrl);
   const { initAuth } = await import("./auth.js");
   const auth = await initAuth({ gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl });
   $("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
 
   // --- Utility Network dari service (atau web map opsional) ---
+  loaderText("Memuat Utility Network…");
   const net = await loadNetwork({
     serviceUrl,
     webMapId: CONFIG.un.webMapId,
@@ -36,6 +57,7 @@ try {
   const { map: webmap, un, configs } = net;
   $("trace-panel").querySelector("calcite-panel").description = net.title;
 
+  loaderText("Menyiapkan peta…");
   mapEl.map = webmap;
   await mapEl.viewOnReady();
   // Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
@@ -45,6 +67,11 @@ try {
     const extent = await queryNetworkExtent(webmap, un, mapEl.view.spatialReference);
     if (extent) await mapEl.view.goTo(extent.expand(1.1), { animate: false }).catch(() => {});
   }
+  // Tunggu layer jaringan selesai digambar agar peta tidak tampil kosong (maks. 15 detik)
+  loaderText("Menggambar jaringan…");
+  const [reactiveUtils] = await $arcgis.import(["@arcgis/core/core/reactiveUtils.js"]);
+  await Promise.race([reactiveUtils.whenOnce(() => !mapEl.view.updating), new Promise((r) => setTimeout(r, 15_000))]);
+  showApp();
   mapEl.view.on("pointer-move", (evt) => {
     const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
     if (pt) $("coords").textContent = `Lon ${pt.longitude?.toFixed(5)}, Lat ${pt.latitude?.toFixed(5)}`;
@@ -86,6 +113,7 @@ try {
 } catch (err) {
   console.error("[un]", err);
   setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);
+  showApp(); // tampilkan pesan error di panel
 }
 
 // --- Panel AI Assistant (isi di tahap 4) ---
