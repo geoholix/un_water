@@ -4,6 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>AquaTwin — Network</title>
+    <!-- Tema (light/dark): diterapkan sebelum render agar tidak berkedip. Pilihan user di localStorage, default ikut OS. -->
+    <script>
+      (() => {
+        let t = null;
+        try {
+          t = localStorage.getItem("aquatwin-theme");
+        } catch {}
+        if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.classList.add(`calcite-mode-${t}`);
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
     <script src="./config.js"></script>
     <!-- ArcGIS Maps SDK for JavaScript 5.2: Core API + Map components + Calcite + AI components -->
     <script type="module" src="https://js.arcgis.com/5.2/"></script>
@@ -16,6 +28,9 @@
         background: #f8f8f8; color: #4a4a4a; font: 14px/1.4 "Avenir Next", "Segoe UI", Arial, sans-serif; transition: opacity 0.35s ease;
       }
       #app-loader.hide { opacity: 0; pointer-events: none; }
+      [data-theme="dark"] #app-loader { background: #1f1f1f; color: #c7c7c7; }
+      [data-theme="dark"] #app-loader .brand { color: #4fa8e0; }
+      [data-theme="dark"] #app-loader .bar { background: #3a3a3a; }
       #app-loader .brand { font-size: 22px; font-weight: 600; color: #0079c2; letter-spacing: 0.3px; }
       #app-loader .bar { width: 220px; height: 4px; background: #e3e3e3; overflow: hidden; position: relative; }
       #app-loader .bar::after {
@@ -42,6 +57,8 @@
           <calcite-menu-item text="Analytics" icon-start="graph-bar" disabled></calcite-menu-item>
         </calcite-menu>
         <div slot="content-end" class="header-tools">
+          <calcite-action id="toggle-theme" icon="moon" text="Mode gelap" scale="m"></calcite-action>
+          <calcite-tooltip reference-element="toggle-theme" placement="bottom" id="toggle-theme-tip">Mode gelap</calcite-tooltip>
           <calcite-button id="toggle-assistant" appearance="outline" icon-start="speech-bubbles">Ask AquaTwin</calcite-button>
         </div>
       </calcite-navigation>
@@ -130,6 +147,7 @@
         <arcgis-home slot="top-left"></arcgis-home>
         <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
         <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
+        <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap" group="map-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
         <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
       </arcgis-map>
 

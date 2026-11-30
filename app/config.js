@@ -19,7 +19,8 @@ window.APP_CONFIG = {
     // Opsional — web map di portal service. Bila diisi, layer & simbologi diambil dari web map;
     // bila null, layer dibuat langsung dari service di atas basemap.
     webMapId: null, // contoh: "feda138855b74b5cbe70bee7773cb0a1" (UN_GeoInnovation2026 Water Network Trace)
-    basemap: "gray-vector",
+    basemap: "gray-vector", // mode terang
+    basemapDark: "dark-gray-vector", // mode gelap
     hiddenLayers: ["Dirty Areas"], // judul layer yang disembunyikan saat dimuat dari service
 
     // Pemetaan nama di jaringan Anda (dipakai blok "Dampak isolasi"). Nama tidak peka huruf besar/kecil.

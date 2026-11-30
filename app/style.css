@@ -1,11 +1,12 @@
 /* Warna Esri Indonesia di atas Calcite */
-:root {
+/* Warna brand sama di mode light & dark (Calcite juga mendefinisikan token ini per mode) */
+:root, .calcite-mode-light, .calcite-mode-dark {
   --calcite-color-brand: #0079c2;
   --calcite-color-brand-hover: #00619b;
   --calcite-color-brand-press: #004575;
   --calcite-corner-radius: 0;
 }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; background: var(--calcite-color-background); }
 calcite-navigation { border-bottom: 4px solid transparent; border-image: linear-gradient(280deg, #34ac46, #0079c2) 1; }
 .header-tools { display: flex; align-items: center; gap: 8px; padding-inline: 12px; }
 #un-map { width: 100%; height: 100%; }
@@ -31,5 +32,6 @@ calcite-navigation { border-bottom: 4px solid transparent; border-image: linear-
 /* UN.4 — schematic diagram */
 #schematic-panel { --calcite-shell-panel-max-height: 60vh; }
 #schematic-notice { margin: 6px 12px; }
+/* Kanvas diagram tetap terang di kedua mode: simbol diagram dari server dirancang untuk latar terang */
 #schematic-view { height: calc(60vh - 170px); min-height: 180px; margin: 0 12px 12px; background: #fafafa; border: 1px solid var(--calcite-color-border-3); }
 #make-schematic { margin-top: 8px; }

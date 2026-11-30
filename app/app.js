@@ -31,6 +31,11 @@ const setStatus = (kind, text) => {
   n.querySelector("[slot=message]").textContent = text;
 };
 
+// Tema light/dark: tombol di header (kelas awal sudah dipasang skrip inline di index.html)
+const { setupThemeToggle, getTheme, onThemeChange } = await import("./theme.js");
+setupThemeToggle();
+const basemapFor = (theme) => (theme === "dark" ? CONFIG.un?.basemapDark ?? "dark-gray-vector" : CONFIG.un?.basemap ?? "gray-vector");
+
 const { normalizeServiceUrl, resolvePortalUrl, loadNetwork, queryNetworkExtent } = await import("./un-source.js");
 const mapEl = $("un-map");
 
@@ -51,7 +56,7 @@ try {
     serviceUrl,
     webMapId: CONFIG.un.webMapId,
     portalUrl: gisPortalUrl ?? auth.gisPortalUrl,
-    basemap: CONFIG.un.basemap,
+    basemap: basemapFor(getTheme()),
     hiddenLayers: CONFIG.un.hiddenLayers,
   });
   const { map: webmap, un, configs } = net;
@@ -59,6 +64,14 @@ try {
 
   loaderText("Menyiapkan peta…");
   mapEl.map = webmap;
+  // Mode service: basemap ikut tema, selama basemap masih salah satu default tema (light/dark).
+  // Basemap yang dipilih user lewat galeri tidak ditimpa. Mode web map: basemap dari web map tidak diubah.
+  if (!CONFIG.un.webMapId) {
+    const themeBasemaps = new Set([basemapFor("light"), basemapFor("dark")]);
+    onThemeChange((t) => {
+      if (!webmap.basemap || themeBasemaps.has(webmap.basemap.id)) webmap.basemap = basemapFor(t);
+    });
+  }
   await mapEl.viewOnReady();
   // Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
   const { top, right, bottom } = mapEl.view.padding; // padding adalah Accessor: salin properti satu per satu
