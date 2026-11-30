@@ -71,7 +71,8 @@ try {
   impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger });
   // UN.4 — schematic diagram dari trace terakhir (NetworkDiagramServer REST)
   const { setupSchematic } = await import("./schematic.js");
-  schematic = setupSchematic({ webmap, un, $, trace: window.app.trace, diagramServer: CONFIG.gis.diagramServer });
+  schematic = setupSchematic({ mapEl, webmap, un, $, trace: window.app.trace, diagramServer: CONFIG.gis.diagramServer });
+  window.app.schematic = schematic;
 } catch (err) {
   console.error("[un]", err);
   setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);
