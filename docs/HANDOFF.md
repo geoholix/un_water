@@ -12,6 +12,8 @@
   - Dugaan kuat: app OAuth di portal GIS membatasi *allowed referrer URLs / redirect URIs* ke port lama `http://localhost:5173` (port diganti ke 8090 di `e3272ae`).
   - Tindakan (manual, di portal GIS oleh pemilik app): buka item aplikasi `GIS_CLIENT_ID` → Settings → Registered info → tambah `http://localhost:8090` (dan `http://127.0.0.1:8090`) ke allowed referrers/redirect URIs. Lalu uji ulang: cek `portals/self` dengan token → tidak 498, lalu notice "Terhubung. N trace configuration tersedia."
   - Bila setelah itu item masih 403: token aplikasi tidak punya akses ke item privat → share web map + service ke grup yang bisa diakses app, atau pakai `initAuth({ gisUserLogin: true })`.
+  - Uji ulang 1 Des (setiap kali dengan server di-restart agar token baru): (a) referrer `localhost:8090` ditambahkan di app portal → tetap 498; (b) daftar referrer dikosongkan → tetap 498; (c) server mengirim header `Referer: http://localhost:8090` saat meminta token → tetap 498 (perubahan dibatalkan). Jadi penyebabnya **bukan** daftar referrer app.
+  - Langkah berikutnya yang disarankan: beralih ke login user GIS — `initAuth({ gisUserLogin: true })` di `app/app.js`, daftarkan redirect URI `http://localhost:8090` di app OAuth portal GIS. Alternatif: buat token aplikasi lewat `generateToken` (username/password akun layanan) dengan `client=referer&referer=http://localhost:8090`.
   - Tiger OAuth belum diuji (perlu login manual oleh pemilik akun).
 
 ## Berikutnya
