@@ -41,6 +41,13 @@ const EDGE_COLORS = { "Water Main": [52, 172, 70], Service: [245, 130, 32] };
 const EDGE_DEFAULT = [0, 121, 194];
 const HILITE = [0, 229, 255];
 
+const hiliteSymbol = (t) =>
+  t === "polyline"
+    ? { type: "simple-line", color: [...HILITE, 0.9], width: 8 }
+    : t === "polygon"
+      ? { type: "simple-fill", color: [...HILITE, 0.25], outline: { color: HILITE, width: 3 } }
+      : { type: "simple-marker", style: "circle", size: 24, color: [...HILITE, 0.25], outline: { color: HILITE, width: 3 } };
+
 const restType = (t) => (t === "barrier" ? "barrier" : t === "stopping-point" ? "stoppingPoint" : "startingPoint");
 const braced = (g) => (g.startsWith("{") ? g : `{${g}}`).toUpperCase();
 
@@ -64,6 +71,9 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
   const state = { diagram: null, content: null, template: null, layout: null, source: null, selected: null };
   let view = null;
   let edgeLayer = null, junctionLayer = null, diagramHighlight = null;
+  // GlobalID fitur jaringan (braced, uppercase) → { layer, graphics[] } elemen diagram; junction diutamakan.
+  // Satu pipa bisa menjadi beberapa edge di diagram.
+  const gidIndex = new Map();
 
   // Sorotan di peta utama
   const mapView = mapEl.view;
@@ -115,6 +125,7 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
     const name = state.diagram?.name;
     state.diagram = null;
     state.content = null;
+    gidIndex.clear();
     clearSelection();
     if (!name) return;
     try {
@@ -229,6 +240,17 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
         },
       ],
     });
+    gidIndex.clear();
+    const index = (layer, graphics) => {
+      for (const g of graphics) {
+        const key = braced(g.attributes.gid);
+        const entry = gidIndex.get(key);
+        if (entry?.layer === layer) entry.graphics.push(g);
+        else gidIndex.set(key, { layer, graphics: [g] });
+      }
+    };
+    index(edgeLayer, edges);
+    index(junctionLayer, junctions);
     // Urutan: edge klien di bawah gambar server, junction klien di atas
     view.map.add(edgeLayer, 0);
     view.map.add(junctionLayer);
@@ -280,12 +302,55 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
       return;
     }
     const attrs = r.graphic.attributes;
-    const layerView = await view.whenLayerView(r.layer);
-    diagramHighlight?.remove();
-    diagramHighlight = layerView.highlight(attrs.oid);
-    state.selected = attrs;
+    const same = gidIndex.get(braced(attrs.gid));
+    await highlightInDiagram(r.layer, same?.layer === r.layer ? same.graphics.map((g) => g.attributes.oid) : [attrs.oid], attrs);
     await highlightOnMap(attrs);
   }
+
+  async function highlightInDiagram(layer, oids, attrs) {
+    const layerView = await view.whenLayerView(layer);
+    diagramHighlight?.remove();
+    diagramHighlight = layerView.highlight(oids);
+    state.selected = attrs;
+  }
+
+  // --- Klik fitur di peta utama (mode "Pilih") → sorot di peta dan di diagram ---
+  const attrOf = (g, name) => {
+    const key = Object.keys(g.attributes ?? {}).find((k) => k.toLowerCase() === name);
+    return key ? g.attributes[key] : undefined;
+  };
+
+  mapView.on("click", async (evt) => {
+    if ($("pick-mode").value !== "select") return;
+    const hit = await mapView.hitTest(evt);
+    const candidates = hit.results.filter(
+      (r) => r.type === "graphic" && r.graphic.layer && un.isUtilityLayer(r.graphic.layer) && attrOf(r.graphic, "globalid"),
+    );
+    if (!candidates.length) {
+      clearSelection();
+      return;
+    }
+    // Utamakan fitur yang ada di diagram (klik bisa mengenai beberapa layer bertumpuk, mis. Water Network di atas pipa)
+    const inDiagram = candidates.map((r) => ({ r, el: gidIndex.get(braced(attrOf(r.graphic, "globalid"))) })).find((c) => c.el);
+    if (inDiagram && view) {
+      const { layer, graphics } = inDiagram.el;
+      const attrs = graphics[0].attributes;
+      await highlightInDiagram(layer, graphics.map((g) => g.attributes.oid), attrs);
+      // Pusatkan diagram pada seluruh elemen fitur ini (skala dipertahankan)
+      const extent = graphics.reduce((ext, g) => (g.geometry.type === "point" ? ext : ext ? ext.union(g.geometry.extent) : g.geometry.extent.clone()), null);
+      view.goTo({ target: extent ? extent.center : graphics[0].geometry }, { duration: 400 }).catch(() => {});
+      await highlightOnMap(attrs, { zoom: false });
+      return;
+    }
+    // Tidak ada di diagram: sorot di peta saja
+    const g = candidates[0].graphic;
+    diagramHighlight?.remove();
+    diagramHighlight = null;
+    mapHiliteLayer.removeAll();
+    mapHiliteLayer.add(new Graphic({ geometry: g.geometry, symbol: hiliteSymbol(g.geometry.type) }));
+    const name = attrOf(g, "assetid") || g.layer.title;
+    setNotice("warning", state.diagram ? `${name} tidak ada di schematic (di luar hasil trace).` : `${name} dipilih. Buat schematic untuk melihatnya di diagram.`);
+  });
 
   function clearSelection() {
     diagramHighlight?.remove();
@@ -296,7 +361,7 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
   }
 
   /** Cari fitur jaringan (assocSourceID + assocGlobalID) di layer peta utama, sorot dan zoom. */
-  async function highlightOnMap(attrs) {
+  async function highlightOnMap(attrs, { zoom = true } = {}) {
     mapHiliteLayer.removeAll();
     const name = attrs.assetId || attrs.assetGroup || attrs.gid;
     const layerId = un.getLayerIdBySourceId(attrs.sourceId);
@@ -318,15 +383,11 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
         return;
       }
       const t = f.geometry.type;
-      const symbol =
-        t === "polyline"
-          ? { type: "simple-line", color: [...HILITE, 0.9], width: 8 }
-          : t === "polygon"
-            ? { type: "simple-fill", color: [...HILITE, 0.25], outline: { color: HILITE, width: 3 } }
-            : { type: "simple-marker", style: "circle", size: 24, color: [...HILITE, 0.25], outline: { color: HILITE, width: 3 } };
-      mapHiliteLayer.add(new Graphic({ geometry: f.geometry, symbol }));
-      const target = t === "point" ? { target: f.geometry, scale: Math.min(mapView.scale, 1500) } : { target: f.geometry.extent.clone().expand(2.5) };
-      mapView.goTo(target).catch(() => {});
+      mapHiliteLayer.add(new Graphic({ geometry: f.geometry, symbol: hiliteSymbol(t) }));
+      if (zoom) {
+        const target = t === "point" ? { target: f.geometry, scale: Math.min(mapView.scale, 1500) } : { target: f.geometry.extent.clone().expand(2.5) };
+        mapView.goTo(target).catch(() => {});
+      }
       setNotice("info", `Dipilih: ${name} · ${attrs.assetGroup}${attrs.assetType ? " / " + attrs.assetType : ""} · ${layer.title} OID ${f.attributes.objectid ?? "?"}`);
     } catch (err) {
       console.error("[schematic] sorot peta", err);

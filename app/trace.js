@@ -133,6 +133,7 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
 
   // --- Klik peta → titik awal / barrier pada fitur Utility Network ---
   view.on("click", async (evt) => {
+    if (modeCtl.value === "select") return; // mode Pilih ditangani schematic.js (sorot peta ↔ diagram)
     const hit = await view.hitTest(evt);
     const r = hit.results.find((res) => res.type === "graphic" && res.graphic.layer && un.isUtilityLayer(res.graphic.layer));
     if (!r) return;
