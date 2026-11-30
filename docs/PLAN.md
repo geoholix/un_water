@@ -29,7 +29,7 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 | --- | --- | --- | --- |
 | F0.1 | Kerangka app: `server.mjs`, `auth.js` (tiger + GIS), `index.html` shell Calcite, `config.js` | `npm start` → peta UN tampil di localhost:8090 | ✅ (login user GIS) |
 | CFG | App configurable: ganti Utility Network cukup lewat `un.serviceUrl` di `config.js` | Trace, dampak, schematic jalan dari URL service tanpa web map | ✅ |
-| F0.2 | Dump schema semua layer UN dan tiger ke `docs/DATA.md` (script Node/Python) | Field, tipe, domain, jumlah record tercatat | ⏳ |
+| F0.2 | Dump schema semua layer UN dan tiger ke `docs/DATA.md` (script Node/Python) | Field, tipe, domain, jumlah record tercatat | ✅ (`docs/SCHEMA.md`) |
 | UN.0 | Akses dan lisensi: user demo (bukan portaladmin), user type extension untuk diagram, topologi tervalidasi | Trace jalan di Map Viewer untuk user demo; Dirty Areas kosong di area demo | ⏳ |
 | UN.1 | Load web map UN + objek UtilityNetwork + daftar trace configuration | Panel menampilkan 3 konfigurasi | ✅ |
 

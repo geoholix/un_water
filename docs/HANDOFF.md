@@ -18,6 +18,8 @@
 - **F5.1/F5.2 Ask AquaTwin — jalan (diuji di browser 1 Des, login Tiger).** Panel kanan `arcgis-assistant` (`app/assistant.js`) + custom agent `aquatwin-network` (`app/un-agent.js`, SkillAgent, `alwaysUseAgentId`). Tool: `cari_fitur` (asset ID → zoom + sorot), `jalankan_trace` (asset ID titik awal/barrier + nama trace config; isolasi → valve ditutup, pelanggan, konsumsi dari `lastImpact`), `buat_schematic` (layout). Tool memakai API baru `trace.js` (`addLocation`, `setConfig`, `clear`, `run`) sehingga hasil tampil di panel & peta yang sama. Padding kanan peta mengikuti panel asisten.
   - Uji: "Jika pipa Wtr-Mn-4259 pecah, siapa yang kehilangan air?" → Valve Isolation Impact, valve Systm-Vlv-1453, 10 pelanggan, 3.156 m³; "Valve mana yang harus ditutup…" → Systm-Vlv-1453; "Buat schematic…" → 32 junction / 31 edge.
 - **Tema light/dark + galeri basemap (diuji di browser 1 Des).** Tombol matahari/bulan di header (`app/theme.js`); kelas `calcite-mode-light|dark` di `<html>` dipasang skrip inline di `<head>` sebelum render (tanpa kedip), pilihan di `localStorage` (`aquatwin-theme`), default ikut tema OS. Mode service: basemap ikut tema (`un.basemap` / `un.basemapDark`) selama masih basemap default; pilihan user dari `arcgis-basemap-gallery` (expand kanan atas) tidak ditimpa. Kanvas schematic sengaja tetap terang. Layar loading ikut tema. Mode gelap: layer UN diberi `effect` glow (drop-shadow putih + biru) agar garis hitam simbologi service terlihat; mode terang tanpa efek.
+- **F0.2 dump schema — selesai (1 Des).** `app/tools/schema-dump.js` (modul tanpa dependensi, jalan di browser & Node) → `docs/SCHEMA.md`: ringkasan record, field/alias/tipe/domain per layer, subtype (asset group) dengan domain per subtype, daftar coded value semua domain. 3 service: UN FeatureServer (14 layer/tabel), tiger Leak (4), tiger Consumption (2). Cara buat ulang: login GIS + Tiger di app → console `await app.dumpSchema()` → `POST /api/dev/schema` di `server.mjs` (hanya loopback, same-origin, header `X-AquaTwin-Dev: 1`) menulis file. Alternatif Node: `scripts/dump-schema.mjs` dengan `GIS_TOKEN`/`TIGER_TOKEN`. Ringkasan jumlah record di `DATA.md`.
+  - Temuan: Water Assembly = 0 record → jaringan ini tanpa container, jadi uji container schematic (UN.4 opsional) tidak bisa dilakukan dengan data sekarang. Dirty Areas = 0.
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -26,11 +28,12 @@
 
 ## Berikutnya
 - UN.3 (manual, tanpa AI): cocokkan angka Water Line OID 246 dengan trace di ArcGIS Pro (1 valve, 18 Service Connection) → lalu tandai ✅ di PLAN.
-- UN.4 (opsional): uji trace yang memuat assembly (container); RelativeMainlineDiagramLayout butuh layoutParams (tanpa params: "Invalid function arguments").
-- F0.2 — dump schema ke `docs/DATA.md`.
+- UN.4 (opsional): RelativeMainlineDiagramLayout butuh layoutParams (tanpa params: "Invalid function arguments"). Uji container tidak mungkin (Water Assembly kosong).
+- F1.x (data analitik, ArcGIS Pro/notebook) atau F3.1 Command Center — field yang dibutuhkan sudah ada di `docs/SCHEMA.md`.
 
 ## Masalah / keputusan
 - **Portal GIS memakai login OAuth user** (`initAuth({ gisUserLogin: true })`), bukan token aplikasi. Token aplikasi `client_credentials` dari `server.mjs` selalu ditolak portal: `498 Invalid token — Invalid Referer` — dari halaman localhost, tanpa Referer, dengan daftar referrer app diisi `localhost:8090` maupun dikosongkan, dan dengan header Referer saat meminta token (dibatalkan; jangan kirim Referer buatan). Penyebab pasti belum diketahui (kemungkinan konfigurasi portal/Web Adaptor di VM). Endpoint `/api/gis-token` masih ada tetapi tidak dipakai.
+- Token aplikasi tiger (`client_credentials`) mendapat 403 pada layanan privat tiger — dump schema (F0.2) memakai login user di browser.
 - Redirect URLs app `GIS_CLIENT_ID` di portal GIS: `http://localhost:8090/` dan `http://localhost:8090` (SDK mengirim versi dengan garis miring akhir).
 - `gis.esriindonesia.co.id` resolve ke `192.168.56.101` (VM VirtualBox host-only) — portal GIS berjalan di VM lokal; VM harus menyala saat demo.
 - Layer Associations memakai big-integer (`objectid`, `errorcode`) — SDK memberi peringatan "experimental", tidak memblokir.
