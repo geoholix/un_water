@@ -14,6 +14,8 @@
   - Bila setelah itu item masih 403: token aplikasi tidak punya akses ke item privat → share web map + service ke grup yang bisa diakses app, atau pakai `initAuth({ gisUserLogin: true })`.
   - Uji ulang 1 Des (setiap kali dengan server di-restart agar token baru): (a) referrer `localhost:8090` ditambahkan di app portal → tetap 498; (b) daftar referrer dikosongkan → tetap 498; (c) server mengirim header `Referer: http://localhost:8090` saat meminta token → tetap 498 (perubahan dibatalkan). Jadi penyebabnya **bukan** daftar referrer app.
   - Langkah berikutnya yang disarankan: beralih ke login user GIS — `initAuth({ gisUserLogin: true })` di `app/app.js`, daftarkan redirect URI `http://localhost:8090` di app OAuth portal GIS. Alternatif: buat token aplikasi lewat `generateToken` (username/password akun layanan) dengan `client=referer&referer=http://localhost:8090`.
+  - **Diterapkan (`1d5d779`): `initAuth({ gisUserLogin: true })`** — pola fallback economicimpact. App kini redirect ke `…/portal/sharing/oauth2/authorize` → **"Invalid redirect_uri"**. Perlu: daftarkan `http://localhost:8090/` (dengan garis miring akhir, sesuai yang dikirim SDK) dan `http://localhost:8090` di Redirect URLs app `GIS_CLIENT_ID`, lalu login dan cek notice "Terhubung. N trace configuration tersedia."
+  - Catatan: `gis.esriindonesia.co.id` resolve ke `192.168.56.101` (VM VirtualBox host-only) — portal GIS berjalan di VM lokal.
   - Tiger OAuth belum diuji (perlu login manual oleh pemilik akun).
 
 ## Berikutnya
