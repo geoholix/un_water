@@ -34,6 +34,8 @@
 | Connected | {2DFF980E-837D-4744-9086-C13EBFC71E58} |
 | Valve Isolation Impact | {66FE3870-EBA7-48EE-8D12-CB38D3212AED} |
 
+- Konfigurasi app: `app/config.js` → `un.serviceUrl` (lihat README "Mengganti Utility Network").
+
 **NetworkDiagramServer** (`.../NetworkDiagramServer`): template Basic (default), ExpandContainers, CollapseContainers. Operasi: createDiagramFromTraceLocations (11.5+), createDiagramFromFeatures, createDiagramFromCircuitName, findDiagramNames, findDiagramInfos, deleteDiagram. Diagram ditampilkan lewat `diagrams/<nama>/dynamicLayers`.
 
 ## ArcGIS Online — tiger.maps.arcgis.com

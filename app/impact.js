@@ -1,8 +1,10 @@
 // UN.3 — Dampak isolasi: valve yang ditutup, pelanggan terdampak, konsumsi (join data tiger).
+// Nama asset group dan trace configuration dari config.js (un.isolation), contoh data GeoInnovation:
 //  - Valve ditutup  = System Valve dari named trace "Isolating Valve" (valve batas area isolasi).
 //  - Pelanggan      = Service Connection dari named trace "Valve Isolation Impact" (fitur di dalam area isolasi).
-//  - Konsumsi       = ConsumptionProfilePoint_2026 (tiger) — meter_globalid = globalid Water Device UN (lowercase, tanpa kurung kurawal).
+//  - Konsumsi       = tiger.consumption (opsional) — joinField = globalid fitur UN (lowercase, tanpa kurung kurawal).
 // Kedua trace memakai lokasi yang sama; trace yang sudah dijalankan user dipakai ulang.
+// Fitur di-query lewat network source elemen trace (un.getLayerIdBySourceId), bukan nama layer.
 const [Graphic, GraphicsLayer, FeatureLayer, IdentityManager] = await $arcgis.import([
   "@arcgis/core/Graphic.js",
   "@arcgis/core/layers/GraphicsLayer.js",
@@ -10,8 +12,12 @@ const [Graphic, GraphicsLayer, FeatureLayer, IdentityManager] = await $arcgis.im
   "@arcgis/core/identity/IdentityManager.js",
 ]);
 
-const VALVE_GROUP = "System Valve";
-const CUSTOMER_GROUP = "Service Connection";
+const DEFAULTS = {
+  isolatingTraceConfig: "Isolating Valve",
+  impactTraceConfig: "Valve Isolation Impact",
+  valveAssetGroups: ["System Valve"],
+  customerAssetGroups: ["Service Connection"],
+};
 
 const SYMBOLS = {
   valve: { type: "simple-marker", style: "square", size: 15, color: [214, 40, 40], outline: { color: "white", width: 2 } },
@@ -21,27 +27,38 @@ const SYMBOLS = {
 const fmt = (n, d = 0) => (n ?? 0).toLocaleString("id-ID", { maximumFractionDigits: d, minimumFractionDigits: d });
 const tigerGuid = (g) => g.replace(/[{}]/g, "").toLowerCase();
 const inList = (values) => values.map((v) => `'${v}'`).join(",");
+const lower = (v) => String(v ?? "").toLowerCase();
+const attr = (f, name) => {
+  const key = Object.keys(f.attributes ?? {}).find((k) => k.toLowerCase() === name);
+  return key ? f.attributes[key] : undefined;
+};
 
-export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger }) {
+export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger, options = {} }) {
+  const opt = { ...DEFAULTS, ...options };
+  const valveGroups = new Set(opt.valveAssetGroups.map(lower));
+  const customerGroups = new Set(opt.customerAssetGroups.map(lower));
   const view = mapEl.view;
   const impactLayer = new GraphicsLayer({ title: "Dampak isolasi", listMode: "hide" });
   webmap.add(impactLayer);
 
-  const cfgIsolating = configs.find((c) => /isolating valve/i.test(c.title));
-  const cfgImpact = configs.find((c) => /impact/i.test(c.title));
-  const deviceLayer = webmap.allLayers.find((l) => l.type === "feature" && l.title === "Water Device");
-  const consumption = new FeatureLayer({ url: tiger.consumptionLayerUrl });
+  const byTitle = (name) => configs.find((c) => lower(c.title) === lower(name));
+  const cfgIsolating = byTitle(opt.isolatingTraceConfig);
+  const cfgImpact = byTitle(opt.impactTraceConfig);
+  if (!cfgIsolating || !cfgImpact) console.info("[impact] trace configuration tidak lengkap; pakai hasil trace user saja", { cfgIsolating, cfgImpact });
+  const consumption = tiger.consumption?.layerUrl ? new FeatureLayer({ url: tiger.consumption.layerUrl }) : null;
+  const joinField = tiger.consumption?.joinField ?? "meter_globalid";
+  const valueField = tiger.consumption?.valueField ?? "total_m3";
 
   const block = $("impact-block");
   let runId = 0;
 
   const isIsolation = (cfg) => cfg && (cfg.traceType === "isolation" || cfg === cfgIsolating || cfg === cfgImpact);
 
-  /** Elemen unik per asset group (nama) dari hasil trace. */
-  const pick = (result, groupName) => {
+  /** Elemen unik dari hasil trace yang asset group-nya ada di daftar. */
+  const pick = (result, groups) => {
     const seen = new Map();
     for (const e of result?.elements ?? []) {
-      if (trace.describe(e).assetGroup === groupName && !seen.has(e.globalId)) seen.set(e.globalId, e);
+      if (groups.has(lower(trace.describe(e).assetGroup)) && !seen.has(e.globalId)) seen.set(e.globalId, e);
     }
     return [...seen.values()];
   };
@@ -50,29 +67,52 @@ export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger }) {
     return un.trace({ namedTraceConfigurationGlobalId: cfg.globalId, traceLocations: locations, outSpatialReference: view.spatialReference });
   }
 
-  async function queryDevices(globalIds) {
-    if (!globalIds.length || !deviceLayer) return [];
-    const fs = await deviceLayer.queryFeatures({
-      where: `globalid IN (${inList(globalIds)})`,
-      outFields: ["objectid", "globalid", "assetid", "assetgroup", "assettype"],
-      returnGeometry: true,
-      outSpatialReference: view.spatialReference,
-    });
-    return fs.features;
+  /** Fitur untuk elemen trace, di-query per network source → layer UN di peta (tanpa nama layer). */
+  async function queryElements(elements) {
+    const bySource = new Map();
+    for (const e of elements) bySource.set(e.networkSourceId, [...(bySource.get(e.networkSourceId) ?? []), e]);
+    const results = await Promise.all(
+      [...bySource].map(async ([sourceId, els]) => {
+        const layerId = un.getLayerIdBySourceId(sourceId);
+        const layer = webmap.allLayers.find((l) => l.type === "feature" && l.layerId === layerId && un.isUtilityLayer(l));
+        if (!layer) return [];
+        const gidField = layer.globalIdField || "globalid";
+        const groupOf = new Map(els.map((e) => [e.globalId.toUpperCase(), trace.describe(e).assetGroup]));
+        const ids = els.map((e) => e.globalId);
+        const out = [];
+        for (let i = 0; i < ids.length; i += 500) {
+          const fs = await layer.queryFeatures({
+            where: `${gidField} IN (${inList(ids.slice(i, i + 500))})`,
+            outFields: ["*"],
+            returnGeometry: true,
+            outSpatialReference: view.spatialReference,
+          });
+          out.push(...fs.features.map((f) => ({ f, assetGroup: groupOf.get(String(attr(f, gidField.toLowerCase()) ?? "").toUpperCase()) })));
+        }
+        return out;
+      }),
+    );
+    return results.flat().map(({ f, assetGroup }) => ({
+      feature: f,
+      globalId: attr(f, "globalid"),
+      objectId: attr(f, "objectid"),
+      assetId: attr(f, "assetid") ?? null,
+      assetGroup: assetGroup ?? "",
+    }));
   }
 
-  /** Konsumsi 2026 per meter: jumlah total_m3 dan jumlah bulan. */
+  /** Konsumsi per pelanggan: jumlah nilai dan jumlah baris (bulan). */
   async function queryConsumption(globalIds) {
-    if (!globalIds.length) return new Map();
+    if (!globalIds.length || !consumption) return new Map();
     const fs = await consumption.queryFeatures({
-      where: `meter_globalid IN (${inList(globalIds.map(tigerGuid))})`,
-      groupByFieldsForStatistics: ["meter_globalid"],
+      where: `${joinField} IN (${inList(globalIds.map(tigerGuid))})`,
+      groupByFieldsForStatistics: [joinField],
       outStatistics: [
-        { statisticType: "sum", onStatisticField: "total_m3", outStatisticFieldName: "sum_m3" },
-        { statisticType: "count", onStatisticField: "total_m3", outStatisticFieldName: "n_month" },
+        { statisticType: "sum", onStatisticField: valueField, outStatisticFieldName: "sum_m3" },
+        { statisticType: "count", onStatisticField: valueField, outStatisticFieldName: "n_month" },
       ],
     });
-    return new Map(fs.features.map((f) => [tigerGuid(f.attributes.meter_globalid ?? f.attributes.METER_GLOBALID), f.attributes]));
+    return new Map(fs.features.map((f) => [tigerGuid(String(attr(f, joinField.toLowerCase()) ?? "")), f.attributes]));
   }
 
   async function update(t) {
@@ -91,33 +131,35 @@ export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger }) {
         t.config === cfgIsolating || !cfgIsolating ? t.result : runNamed(cfgIsolating, locations),
         t.config === cfgImpact || !cfgImpact ? t.result : runNamed(cfgImpact, locations),
       ]);
-      const valveIds = pick(isoResult, VALVE_GROUP).map((e) => e.globalId);
-      const customerIds = pick(impactResult, CUSTOMER_GROUP).map((e) => e.globalId);
+      const valveEls = pick(isoResult, valveGroups);
+      const customerEls = pick(impactResult, customerGroups);
 
       const [valves, customers, cons] = await Promise.all([
-        queryDevices(valveIds),
-        queryDevices(customerIds),
-        tiger.signedIn() ? queryConsumption(customerIds).catch((err) => (console.warn("[impact] konsumsi tiger", err), null)) : null,
+        queryElements(valveEls),
+        queryElements(customerEls),
+        consumption && tiger.signedIn()
+          ? queryConsumption(customerEls.map((e) => e.globalId)).catch((err) => (console.warn("[impact] konsumsi tiger", err), null))
+          : null,
       ]);
       if (id !== runId) return;
 
-      const rows = customers.map((f) => {
-        const c = cons?.get(tigerGuid(f.attributes.globalid));
-        return { feature: f, assetid: f.attributes.assetid, sum: c?.sum_m3 ?? null, months: c?.n_month ?? 0 };
+      const rows = customers.map((c) => {
+        const k = cons?.get(tigerGuid(String(c.globalId ?? "")));
+        return { ...c, sum: k?.sum_m3 ?? null, months: k?.n_month ?? 0 };
       });
       const total = rows.reduce((s, r) => s + (r.sum ?? 0), 0);
       const months = Math.max(0, ...rows.map((r) => r.months));
       const matched = rows.filter((r) => r.sum != null).length;
 
       impactLayer.addMany([
-        ...customers.map((f) => new Graphic({ geometry: f.geometry, symbol: SYMBOLS.customer, attributes: f.attributes })),
-        ...valves.map((f) => new Graphic({ geometry: f.geometry, symbol: SYMBOLS.valve, attributes: f.attributes })),
+        ...customers.map((c) => new Graphic({ geometry: c.feature.geometry, symbol: SYMBOLS.customer, attributes: c.feature.attributes })),
+        ...valves.map((v) => new Graphic({ geometry: v.feature.geometry, symbol: SYMBOLS.valve, attributes: v.feature.attributes })),
       ]);
 
       const impact = {
         config: t.config.title,
-        valves: valves.map((f) => ({ globalId: f.attributes.globalid, assetId: f.attributes.assetid, objectId: f.attributes.objectid })),
-        customers: rows.map((r) => ({ globalId: r.feature.attributes.globalid, assetId: r.assetid, consumption2026_m3: r.sum, months: r.months })),
+        valves: valves.map((v) => ({ globalId: v.globalId, assetId: v.assetId, assetGroup: v.assetGroup, objectId: v.objectId })),
+        customers: rows.map((r) => ({ globalId: r.globalId, assetId: r.assetId, assetGroup: r.assetGroup, consumption2026_m3: r.sum, months: r.months })),
         totalConsumption_m3: cons ? total : null,
         months,
       };
@@ -149,17 +191,18 @@ export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger }) {
     $("kpi-consumption").textContent = consLoaded ? fmt(total) : "–";
     $("kpi-monthly").textContent = consLoaded && months ? fmt(total / months, 1) : "–";
 
-    if (!consLoaded) setNotice("info", "Login Tiger untuk menampilkan konsumsi pelanggan (data ArcGIS Online).");
+    if (!consumption) setNotice(null);
+    else if (!consLoaded) setNotice("info", "Login Tiger untuk menampilkan konsumsi pelanggan (data ArcGIS Online).");
     else if (matched < rows.length) setNotice("warning", `${rows.length - matched} pelanggan tidak punya data konsumsi 2026.`);
-    $("tiger-login").hidden = consLoaded || tiger.signedIn();
+    $("tiger-login").hidden = !consumption || consLoaded || tiger.signedIn();
 
     const vList = $("impact-valves");
     vList.replaceChildren();
-    for (const f of valves) {
+    for (const v of valves) {
       const item = document.createElement("calcite-list-item");
-      item.label = f.attributes.assetid ?? `OID ${f.attributes.objectid}`;
-      item.description = `${VALVE_GROUP} · OID ${f.attributes.objectid}`;
-      zoomItem(item, f);
+      item.label = v.assetId ?? `OID ${v.objectId}`;
+      item.description = `${v.assetGroup} · OID ${v.objectId}`;
+      zoomItem(item, v.feature);
       vList.appendChild(item);
     }
 
@@ -168,7 +211,7 @@ export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger }) {
     const sorted = [...rows].sort((a, b) => (b.sum ?? -1) - (a.sum ?? -1));
     for (const r of sorted) {
       const item = document.createElement("calcite-list-item");
-      item.label = r.assetid ?? `OID ${r.feature.attributes.objectid}`;
+      item.label = r.assetId ?? `OID ${r.objectId}`;
       item.description = r.sum != null ? `${fmt(r.sum, 1)} m³ (${r.months} bulan 2026)` : consLoaded ? "tanpa data konsumsi" : "";
       zoomItem(item, r.feature);
       cList.appendChild(item);

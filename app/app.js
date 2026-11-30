@@ -1,11 +1,8 @@
 // AquaTwin — halaman Network: peta Utility Network (ArcGIS Enterprise) + trace + schematic + AI Assistant
+// Sumber Utility Network dikonfigurasi di config.js (un.serviceUrl); lihat app/un-source.js.
 const CONFIG = window.APP_CONFIG;
 
-const [esriConfig, WebMap, Portal] = await $arcgis.import([
-  "@arcgis/core/config.js",
-  "@arcgis/core/WebMap.js",
-  "@arcgis/core/portal/Portal.js",
-]);
+const [esriConfig] = await $arcgis.import(["@arcgis/core/config.js"]);
 esriConfig.portalUrl = CONFIG.portalUrl;
 
 const $ = (id) => document.getElementById(id);
@@ -15,33 +12,45 @@ const setStatus = (kind, text) => {
   n.querySelector("[slot=message]").textContent = text;
 };
 
-// --- Login: tiger (user) + login OAuth user portal GIS ---
-// Token aplikasi GIS ditolak portal ("Invalid Referer", lihat docs/HANDOFF.md) → login user, seperti fallback economicimpact.
-const { initAuth } = await import("./auth.js");
-const auth = await initAuth({ gisServiceUrls: [CONFIG.gis.unFeatureServer], gisUserLogin: true });
-$("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
-
-// --- Web map UN dari portal Enterprise ---
+const { normalizeServiceUrl, resolvePortalUrl, loadNetwork, queryNetworkExtent } = await import("./un-source.js");
 const mapEl = $("un-map");
-const gisPortal = new Portal({ url: CONFIG.gis.portalUrl });
-const webmap = new WebMap({ portalItem: { id: CONFIG.gis.unWebMapId, portal: gisPortal } });
-mapEl.map = webmap;
-await mapEl.viewOnReady();
-// Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
-mapEl.view.padding = { ...mapEl.view.padding, left: $("trace-panel").offsetWidth };
 
-mapEl.view.on("pointer-move", (evt) => {
-  const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
-  if (pt) $("coords").textContent = `Lon ${pt.longitude?.toFixed(5)}, Lat ${pt.latitude?.toFixed(5)}`;
-});
-
-// --- Utility Network: muat dan tampilkan named trace configuration ---
 try {
-  await webmap.load();
-  const un = webmap.utilityNetworks?.at(0);
-  if (!un) throw new Error("Web map tidak berisi Utility Network (cek item & sharing trace configuration).");
-  await un.load();
-  const configs = un.sharedNamedTraceConfigurations ?? [];
+  const serviceUrl = normalizeServiceUrl(CONFIG.un?.serviceUrl);
+
+  // --- Login: tiger (user) + login OAuth user di portal pemilik service UN ---
+  // Token aplikasi GIS ditolak portal ("Invalid Referer", lihat docs/HANDOFF.md) → login user.
+  const gisPortalUrl = await resolvePortalUrl(serviceUrl);
+  const { initAuth } = await import("./auth.js");
+  const auth = await initAuth({ gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl });
+  $("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
+
+  // --- Utility Network dari service (atau web map opsional) ---
+  const net = await loadNetwork({
+    serviceUrl,
+    webMapId: CONFIG.un.webMapId,
+    portalUrl: gisPortalUrl ?? auth.gisPortalUrl,
+    basemap: CONFIG.un.basemap,
+    hiddenLayers: CONFIG.un.hiddenLayers,
+  });
+  const { map: webmap, un, configs } = net;
+  $("trace-panel").querySelector("calcite-panel").description = net.title;
+
+  mapEl.map = webmap;
+  await mapEl.viewOnReady();
+  // Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
+  const { top, right, bottom } = mapEl.view.padding; // padding adalah Accessor: salin properti satu per satu
+  mapEl.view.padding = { top, right, bottom, left: $("trace-panel").offsetWidth };
+  if (!CONFIG.un.webMapId) {
+    const extent = await queryNetworkExtent(webmap, un, mapEl.view.spatialReference);
+    if (extent) await mapEl.view.goTo(extent.expand(1.1), { animate: false }).catch(() => {});
+  }
+  mapEl.view.on("pointer-move", (evt) => {
+    const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
+    if (pt) $("coords").textContent = `Lon ${pt.longitude?.toFixed(5)}, Lat ${pt.latitude?.toFixed(5)}`;
+  });
+
+  // --- Named trace configuration ---
   const list = $("trace-configs");
   for (const c of configs) {
     const item = document.createElement("calcite-list-item");
@@ -50,15 +59,16 @@ try {
     item.value = c.globalId;
     list.appendChild(item);
   }
-  setStatus("success", `Terhubung. ${configs.length} trace configuration tersedia.`);
-  window.app = { mapEl, webmap, un, configs };
+  setStatus(configs.length ? "success" : "warning", `Terhubung ke ${net.title}. ${configs.length} trace configuration tersedia.`);
+  window.app = { mapEl, webmap, un, configs, net };
+
   // UN.2 — panel trace
   const { setupTrace } = await import("./trace.js");
   const { setupImpact } = await import("./impact.js");
   const [IdentityManager] = await $arcgis.import(["@arcgis/core/identity/IdentityManager.js"]);
   const tiger = {
     portalUrl: CONFIG.portalUrl,
-    consumptionLayerUrl: CONFIG.tiger.consumptionLayerUrl,
+    consumption: CONFIG.tiger?.consumption ?? null,
     signedIn: () => !!IdentityManager.findCredential(`${CONFIG.portalUrl}/sharing`),
   };
   let impact, schematic;
@@ -68,10 +78,10 @@ try {
   };
   window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult });
   // UN.3 — dampak isolasi (valve ditutup, pelanggan terdampak, konsumsi tiger)
-  impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger });
+  impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger, options: CONFIG.un.isolation ?? {} });
   // UN.4 — schematic diagram dari trace terakhir (NetworkDiagramServer REST)
   const { setupSchematic } = await import("./schematic.js");
-  schematic = setupSchematic({ mapEl, webmap, un, $, trace: window.app.trace, diagramServer: CONFIG.gis.diagramServer });
+  schematic = setupSchematic({ mapEl, webmap, un, $, trace: window.app.trace, diagramServer: net.diagramServerUrl, options: CONFIG.un.diagram ?? {} });
   window.app.schematic = schematic;
 } catch (err) {
   console.error("[un]", err);

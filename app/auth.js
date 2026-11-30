@@ -12,14 +12,20 @@ const [IdentityManager, OAuthInfo] = await $arcgis.import([
  * @param {string[]} [opts.gisServiceUrls] URL service di portal GIS yang perlu token
  * @param {boolean} [opts.requireTigerSignIn] paksa login Tiger di awal (AI Assistant)
  * @param {boolean} [opts.gisUserLogin] paksa login user di portal GIS (mis. untuk trace dengan lisensi user)
+ * @param {string|null} [opts.gisPortalUrl] portal pemilik service UN (dari rest/info); default GIS_PORTAL_URL di .env
  */
-export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false } = {}) {
+export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false, gisPortalUrl = null } = {}) {
   let cfg;
   try {
     cfg = await fetch("./api/auth-config").then((r) => r.json());
   } catch {
     console.warn("[auth] /api/auth-config tidak tersedia — jalankan app dengan `npm start`.");
     return { tigerSignedIn: false, gis: false };
+  }
+
+  if (gisPortalUrl && gisPortalUrl !== cfg.gis.portalUrl) {
+    console.info(`[auth] portal GIS dari service: ${gisPortalUrl} (.env: ${cfg.gis.portalUrl}). GIS_CLIENT_ID harus terdaftar di portal ini.`);
+    cfg.gis.portalUrl = gisPortalUrl;
   }
 
   // --- Tiger ---

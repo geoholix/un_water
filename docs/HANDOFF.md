@@ -12,6 +12,8 @@
   - Uji Water Line OID 225, Valve Isolation Impact: 112 fitur → 67 junction, 66 edge; Smart Tree dan Force Directed tampil seperti di Pro. Trace ini tanpa container (assembly), jadi kotak container belum teruji.
 - **UN.5 (arah diagram → peta) — jalan (diuji di browser 1 Des).** `queryDiagramContent` (geometri + atribut) → dua FeatureLayer klien di MapView diagram: edge tebal di bawah gambar server (hijau Water Main, oranye Service) dan junction (hampir transparan, label `Asset ID`, tombol label di header panel). Klik titik/garis diagram → sorot cyan di diagram + cari fitur di peta utama (`un.getLayerIdBySourceId(assocSourceID)` + `globalid`) → sorot cyan + zoom, notice "Dipilih: Systm-Vlv-1453 · System Valve · Water Device OID 202". `mapView.padding.bottom` mengikuti tinggi panel diagram (ResizeObserver). `window.app.schematic` tersedia untuk uji/agent.
 - **UN.5 arah peta → diagram — jalan (diuji di browser 1 Des).** Segmented control klik peta punya mode ketiga **Pilih** (trace.js mengabaikan klik di mode ini). Klik fitur di peta → hitTest layer UN → `globalid` dicocokkan ke indeks GlobalID elemen diagram (utamakan fitur yang ada di diagram bila layer bertumpuk) → sorot cyan di peta + semua elemen diagram fitur itu (satu pipa bisa beberapa edge), diagram digeser ke elemen tsb. Fitur di luar hasil trace: notice "… tidak ada di schematic". Uji: Srvc-Cnnctn-8301, Wtr-Mn-4259 (Water Line OID 246, semua segmen), Srvc-Cnnctn-8274 (di luar trace).
+- **CFG — app configurable dari URL service (diuji di browser 1 Des).** `config.js` → `un.serviceUrl` (wajib) + `un.webMapId` (opsional). `app/un-source.js`: `normalizeServiceUrl`, `resolvePortalUrl` (`rest/info` → `owningSystemUrl`, dipakai `initAuth({ gisPortalUrl })`), `loadNetwork` (mode service: `Layer.fromArcGISServerUrl` + `new UtilityNetwork({ layerUrl })` + `queryNamedTraceConfigurations()`; mode web map seperti sebelumnya), `queryNetworkExtent` (zoom awal). `impact.js` tanpa nama layer (query per network source), nama trace config & asset group dari `un.isolation`; `tiger.consumption` opsional. `schematic.js`: template & warna edge dari `un.diagram`, asset group lain warna otomatis. Default config sekarang **mode service** (`webMapId: null`).
+  - Uji mode service: Water Line OID 246 → Valve Isolation Impact 97 fitur, 1 valve Systm-Vlv-1446, 18 pelanggan, diagram 58/57 — sama dengan mode web map. Mode web map (`feda1388…`) juga dimuat.
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -42,6 +44,9 @@
 - Klik peta kadang mengenai layer **Water Network** (garis subnetwork) di atas pipa → "network feature does not have an associated network element". Perlu filter hitTest ke layer jaringan (UN.2, belum diperbaiki).
 
 - `view.padding` di SDK adalah Accessor: `{...view.padding}` menghasilkan objek kosong (padding kiri hilang) — salin `top/right/left` secara eksplisit.
+
+- `Layer.fromArcGISServerUrl({ properties: { title } })` menerapkan `title` ke semua sublayer — set `group.title` sesudahnya.
+- Mode service: urutan trace configuration mengikuti server (Connected pertama); simbologi dari service, bukan web map.
 
 ## Cara cek cepat
 - `npm start` → http://localhost:8090 → login portal GIS → peta UN + notice hijau "Terhubung. 3 trace configuration tersedia."

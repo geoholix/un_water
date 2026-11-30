@@ -18,7 +18,7 @@ const [esriRequest, ArcGISMap, MapView, MapImageLayer, FeatureLayer, GraphicsLay
 ]);
 
 const FALLBACK_TEMPLATES = ["Basic", "ExpandContainers", "CollapseContainers"];
-const DEFAULT_TEMPLATE = "ExpandContainers";
+const DEFAULT_TEMPLATE_FALLBACK = "ExpandContainers";
 
 // propertySetItems dari Appendix "Diagram layout property set objects" (REST API)
 const LAYOUTS = [
@@ -36,8 +36,8 @@ const LAYOUTS = [
   { value: "", label: "Posisi geografis (tanpa layout)" },
 ];
 
-// Warna edge mengikuti simbologi diagram server (hijau = main, oranye = service)
-const EDGE_COLORS = { "Water Main": [52, 172, 70], Service: [245, 130, 32] };
+// Warna edge: config un.diagram.edgeColors per asset group (data GeoInnovation: hijau = Water Main, oranye = Service), lainnya otomatis
+const AUTO_COLORS = ["#34ac46", "#f5821f", "#0079c2", "#6b1978", "#da4d1e", "#00a0a0", "#83a338", "#8a5a00"];
 const EDGE_DEFAULT = [0, 121, 194];
 const HILITE = [0, 229, 255];
 
@@ -61,7 +61,9 @@ const ELEMENT_FIELDS = [
   { name: "assetId", type: "string" },
 ];
 
-export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
+export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer, options = {} }) {
+  const DEFAULT_TEMPLATE = options.defaultTemplate ?? DEFAULT_TEMPLATE_FALLBACK;
+  const edgeColors = options.edgeColors ?? {};
   const panel = $("schematic-panel");
   const btn = $("make-schematic");
   const tplSelect = $("schematic-template");
@@ -208,9 +210,10 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer }) {
         type: "unique-value",
         field: "assetGroup",
         defaultSymbol: { type: "simple-line", color: EDGE_DEFAULT, width: 3 },
-        uniqueValueInfos: Object.entries(EDGE_COLORS).map(([value, color]) => ({
+        // Warna dari config (un.diagram.edgeColors); asset group lain mendapat warna palet otomatis
+        uniqueValueInfos: [...new Set(edges.map((g) => g.attributes.assetGroup).filter(Boolean))].map((value, i) => ({
           value,
-          symbol: { type: "simple-line", color, width: value === "Water Main" ? 3.5 : 2.5 },
+          symbol: { type: "simple-line", color: edgeColors[value] ?? AUTO_COLORS[i % AUTO_COLORS.length], width: 3 },
         })),
       },
     });
