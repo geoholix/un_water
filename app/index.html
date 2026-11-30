@@ -50,6 +50,20 @@
             <calcite-notice id="trace-summary" kind="info" scale="s"><div slot="message"></div></calcite-notice>
             <calcite-list id="trace-results" label="Hasil per asset group" scale="s"></calcite-list>
           </calcite-block>
+          <calcite-block id="impact-block" heading="Dampak isolasi" description="Valve ditutup · pelanggan terdampak · konsumsi 2026" expanded hidden>
+            <div class="kpi-grid">
+              <div class="kpi"><span class="kpi-value" id="kpi-valves">–</span><span class="kpi-label">Valve ditutup</span></div>
+              <div class="kpi"><span class="kpi-value" id="kpi-customers">–</span><span class="kpi-label">Pelanggan terdampak</span></div>
+              <div class="kpi"><span class="kpi-value" id="kpi-consumption">–</span><span class="kpi-label">Konsumsi 2026 (m³)</span></div>
+              <div class="kpi"><span class="kpi-value" id="kpi-monthly">–</span><span class="kpi-label">Rata-rata / bulan (m³)</span></div>
+            </div>
+            <calcite-notice id="impact-notice" kind="info" scale="s"><div slot="message"></div></calcite-notice>
+            <calcite-button id="tiger-login" width="full" appearance="outline" icon-start="sign-in" hidden>Login Tiger</calcite-button>
+            <p class="list-heading"><span class="swatch swatch-valve"></span>Valve yang ditutup</p>
+            <calcite-list id="impact-valves" label="Valve yang ditutup" scale="s"></calcite-list>
+            <p class="list-heading"><span class="swatch swatch-customer"></span>Pelanggan terdampak</p>
+            <calcite-list id="impact-customers" label="Pelanggan terdampak" scale="s"></calcite-list>
+          </calcite-block>
         </calcite-panel>
       </calcite-shell-panel>
 

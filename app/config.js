@@ -17,5 +17,7 @@ window.APP_CONFIG = {
   tiger: {
     leakWebMapId: "280d26bd0bf04fd4bf8fcda4e61e4fb9",
     consumptionWebMapId: "3b265bf09f8b4d869f43070122c06814",
+    // Profil konsumsi bulanan per meter 2026 (meter_globalid = globalid Water Device UN)
+    consumptionLayerUrl: "https://services8.arcgis.com/mpSDBlkEzjS62WgX/arcgis/rest/services/Water_Consumption_Analytics_Map_WFL1/FeatureServer/3",
   },
 };

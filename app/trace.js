@@ -59,7 +59,11 @@ const attr = (g, name) => {
   return key ? g.attributes[key] : undefined;
 };
 
-export function setupTrace({ mapEl, webmap, un, configs, $, setStatus }) {
+/**
+ * @param {object} opts
+ * @param {(trace: object|null) => void} [opts.onResult] dipanggil setelah trace sukses ({ config, result, locations }) atau null saat dihapus/gagal
+ */
+export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult }) {
   const view = mapEl.view;
   const locLayer = new GraphicsLayer({ title: "Titik trace", listMode: "hide" });
   const resultLayer = new GraphicsLayer({ title: "Hasil trace", listMode: "hide" });
@@ -77,7 +81,13 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus }) {
     return layer?.title ?? sources.get(sourceId)?.name ?? `Source ${sourceId}`;
   };
 
-  const state = { configId: null, locations: [], lastResult: null };
+  /** Nama layer dan asset group untuk satu elemen jaringan. */
+  const describe = (e) => ({
+    layer: sourceTitle(e.networkSourceId),
+    assetGroup: sources.get(e.networkSourceId)?.assetGroups.get(e.assetGroupCode) ?? `Asset group ${e.assetGroupCode}`,
+  });
+
+  const state = { configId: null, locations: [], lastResult: null, describe };
 
   // --- Konfigurasi: pilih pertama secara default ---
   const cfgList = $("trace-configs");
@@ -154,16 +164,23 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus }) {
     runBtn.loading = true;
     resultLayer.removeAll();
     showResult(null);
+    onResult?.(null);
     try {
       const result = await un.trace({
         namedTraceConfigurationGlobalId: state.configId,
         traceLocations: state.locations.map((l) => l.traceLocation),
         outSpatialReference: view.spatialReference,
       });
-      state.lastResult = { config: cfg, result, locations: state.locations.map((l) => l.traceLocation.toJSON()) };
+      state.lastResult = {
+        config: cfg,
+        result,
+        traceLocations: state.locations.map((l) => l.traceLocation.clone()),
+        locations: state.locations.map((l) => l.traceLocation.toJSON()),
+      };
       showResult(result, cfg);
       await drawResult(result);
       if (window.app) window.app.lastTrace = state.lastResult;
+      onResult?.(state.lastResult);
     } catch (err) {
       console.error("[trace]", err);
       const detail = err.details?.messages?.join(" ") ?? "";
@@ -179,6 +196,7 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus }) {
     locLayer.removeAll();
     resultLayer.removeAll();
     showResult(null);
+    onResult?.(null);
     refresh();
   });
 
@@ -235,7 +253,7 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus }) {
       seen.add(e.globalId);
       const src = groups.get(e.networkSourceId) ?? { title: sourceTitle(e.networkSourceId), total: 0, assetGroups: new Map() };
       src.total++;
-      const agName = sources.get(e.networkSourceId)?.assetGroups.get(e.assetGroupCode) ?? `Asset group ${e.assetGroupCode}`;
+      const agName = describe(e).assetGroup;
       src.assetGroups.set(agName, (src.assetGroups.get(agName) ?? 0) + 1);
       groups.set(e.networkSourceId, src);
     }

@@ -54,7 +54,17 @@ try {
   window.app = { mapEl, webmap, un, configs };
   // UN.2 — panel trace
   const { setupTrace } = await import("./trace.js");
-  window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus });
+  const { setupImpact } = await import("./impact.js");
+  const [IdentityManager] = await $arcgis.import(["@arcgis/core/identity/IdentityManager.js"]);
+  const tiger = {
+    portalUrl: CONFIG.portalUrl,
+    consumptionLayerUrl: CONFIG.tiger.consumptionLayerUrl,
+    signedIn: () => !!IdentityManager.findCredential(`${CONFIG.portalUrl}/sharing`),
+  };
+  let impact;
+  window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult: (t) => impact?.update(t) });
+  // UN.3 — dampak isolasi (valve ditutup, pelanggan terdampak, konsumsi tiger)
+  impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger });
 } catch (err) {
   console.error("[un]", err);
   setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);
