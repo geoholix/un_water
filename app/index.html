@@ -34,8 +34,21 @@
             <calcite-list id="trace-configs" selection-mode="single" label="Trace configuration"></calcite-list>
           </calcite-block>
           <calcite-block heading="Titik awal & barrier" expanded>
-            <p class="note">Tahap 2: klik pipa atau device di peta untuk menambah titik awal.</p>
-            <calcite-button width="full" disabled icon-start="play">Jalankan trace</calcite-button>
+            <calcite-segmented-control id="pick-mode" width="full" scale="s" label="Mode klik peta">
+              <calcite-segmented-control-item value="starting-point" checked icon-start="pin">Titik awal</calcite-segmented-control-item>
+              <calcite-segmented-control-item value="barrier" icon-start="x-circle">Barrier</calcite-segmented-control-item>
+            </calcite-segmented-control>
+            <p class="note" id="trace-locations-empty">Klik pipa atau device di peta untuk menambah lokasi.</p>
+            <calcite-list id="trace-locations" label="Lokasi trace" scale="s"></calcite-list>
+            <div class="button-row">
+              <calcite-button id="run-trace" width="full" disabled icon-start="play">Jalankan trace</calcite-button>
+              <calcite-button id="clear-trace" appearance="outline" kind="neutral" icon-start="erase">Hapus</calcite-button>
+            </div>
+          </calcite-block>
+          <calcite-block heading="Hasil trace" expanded>
+            <calcite-action slot="actions-end" id="zoom-result" icon="zoom-to-object" text="Zoom ke hasil" disabled></calcite-action>
+            <calcite-notice id="trace-summary" kind="info" scale="s"><div slot="message"></div></calcite-notice>
+            <calcite-list id="trace-results" label="Hasil per asset group" scale="s"></calcite-list>
           </calcite-block>
         </calcite-panel>
       </calcite-shell-panel>
@@ -47,7 +60,8 @@
         </calcite-panel>
       </calcite-shell-panel>
 
-      <arcgis-map id="un-map">
+      <!-- popup-disabled: klik peta dipakai untuk titik trace -->
+      <arcgis-map id="un-map" popup-disabled>
         <arcgis-zoom slot="top-left"></arcgis-zoom>
         <arcgis-home slot="top-left"></arcgis-home>
         <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>

@@ -27,6 +27,8 @@ const gisPortal = new Portal({ url: CONFIG.gis.portalUrl });
 const webmap = new WebMap({ portalItem: { id: CONFIG.gis.unWebMapId, portal: gisPortal } });
 mapEl.map = webmap;
 await mapEl.viewOnReady();
+// Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
+mapEl.view.padding = { ...mapEl.view.padding, left: $("trace-panel").offsetWidth };
 
 mapEl.view.on("pointer-move", (evt) => {
   const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
@@ -50,6 +52,9 @@ try {
   }
   setStatus("success", `Terhubung. ${configs.length} trace configuration tersedia.`);
   window.app = { mapEl, webmap, un, configs };
+  // UN.2 — panel trace
+  const { setupTrace } = await import("./trace.js");
+  window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus });
 } catch (err) {
   console.error("[un]", err);
   setStatus("danger", `Utility Network gagal dimuat: ${err.message}`);
