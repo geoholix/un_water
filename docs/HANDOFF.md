@@ -10,6 +10,7 @@
   - Uji Water Line OID 246: 1 valve (Systm-Vlv-1446, OID 191), 18 pelanggan, 6.031 m³ (502,6 m³/bulan), semua pelanggan punya data 12 bulan. Hasil sama dari kedua konfigurasi. Cek silang: Srvc-Cnnctn-8299 = 752,332 m³ (query langsung tiger).
 - **UN.4 schematic — jalan (diuji di browser 1 Des).** `app/schematic.js`, blok "Schematic" (template + layout + tombol "Buat schematic") di panel trace, diagram di panel bawah (`calcite-shell-panel` slot `panel-bottom`). REST NetworkDiagramServer lewat `esriRequest`: `createDiagramFromFeatures` (GlobalID hasil trace, default template ExpandContainers) → `diagrams/<nama>/applyLayout` (Smart Tree default, Force Directed, Compression, atau posisi geografis) → ditampilkan dengan `MapImageLayer` ke `diagrams/<nama>/map` di MapView kedua (simbologi diagram dari server, sama dengan Pro; zoom/geser bawaan). Ganti layout di dropdown = applyLayout ulang pada diagram yang sama. `queryDiagramContent` (assocGlobalID) di `window.app.lastDiagram` untuk UN.5. Diagram sementara dihapus (`deleteDiagram`) saat diganti/ditutup.
   - Uji Water Line OID 225, Valve Isolation Impact: 112 fitur → 67 junction, 66 edge; Smart Tree dan Force Directed tampil seperti di Pro. Trace ini tanpa container (assembly), jadi kotak container belum teruji.
+- **UN.5 (arah diagram → peta) — jalan (diuji di browser 1 Des).** `queryDiagramContent` (geometri + atribut) → dua FeatureLayer klien di MapView diagram: edge tebal di bawah gambar server (hijau Water Main, oranye Service) dan junction (hampir transparan, label `Asset ID`, tombol label di header panel). Klik titik/garis diagram → sorot cyan di diagram + cari fitur di peta utama (`un.getLayerIdBySourceId(assocSourceID)` + `globalid`) → sorot cyan + zoom, notice "Dipilih: Systm-Vlv-1453 · System Valve · Water Device OID 202". `mapView.padding.bottom` mengikuti tinggi panel diagram (ResizeObserver). `window.app.schematic` tersedia untuk uji/agent.
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -18,7 +19,7 @@
 
 ## Berikutnya
 - UN.3 (manual, tanpa AI): cocokkan angka Water Line OID 246 dengan trace di ArcGIS Pro (1 valve, 18 Service Connection) → lalu tandai ✅ di PLAN.
-- UN.5 — sinkron diagram ↔ peta: klik di MapView diagram → `MapImageLayer` identify / `queryDiagramContent` (assocGlobalID) → sorot fitur di peta; dan sebaliknya.
+- UN.5 arah sebaliknya (opsional): klik fitur di peta utama → sorot elemen diagram (cocokkan GlobalID ke `junctionLayer`/`edgeLayer`). Klik peta saat ini dipakai untuk titik trace — perlu mode/modifier.
 - UN.4 (opsional): uji trace yang memuat assembly (container); RelativeMainlineDiagramLayout butuh layoutParams (tanpa params: "Invalid function arguments").
 - F0.2 — dump schema ke `docs/DATA.md`.
 
@@ -39,6 +40,8 @@
 
 - **`createDiagramFromTraceLocations` tidak menjalankan trace**: dengan template Basic hanya memuat fitur titik awal (2 junction, 1 edge). Diagram dibuat dari GlobalID hasil trace (`createDiagramFromFeatures`); trace locations hanya cadangan. URL diagram: `.../UN_GeoInnovation2026_WaterNetwork/NetworkDiagramServer` (tanpa `MapServer`). `deleteDiagram` juga berlaku untuk diagram sementara. Link referensi `schematic-diagrams` / `generate-diagram` adalah ekstensi lama ArcGIS Schematics (`MapServer/exts/SchematicServer`, era ArcMap) — tidak ada di layanan UN; padanannya di UN = NetworkDiagramServer + applyLayout.
 - Klik peta kadang mengenai layer **Water Network** (garis subnetwork) di atas pipa → "network feature does not have an associated network element". Perlu filter hitTest ke layer jaringan (UN.2, belum diperbaiki).
+
+- `view.padding` di SDK adalah Accessor: `{...view.padding}` menghasilkan objek kosong (padding kiri hilang) — salin `top/right/left` secara eksplisit.
 
 ## Cara cek cepat
 - `npm start` → http://localhost:8090 → login portal GIS → peta UN + notice hijau "Terhubung. 3 trace configuration tersedia."
