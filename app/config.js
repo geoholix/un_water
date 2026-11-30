@@ -42,6 +42,14 @@ window.APP_CONFIG = {
   // Data analitik di ArcGIS Online (tiger)
   tiger: {
     leakWebMapId: "280d26bd0bf04fd4bf8fcda4e61e4fb9",
+    // Command Center (F3.1): layer analitik kebocoran & konsumsi
+    leak: {
+      serviceUrl: "https://services8.arcgis.com/mpSDBlkEzjS62WgX/arcgis/rest/services/Water_Main_Leak_and_Failure_Map_WFL1/FeatureServer",
+      leakEvent: 1, // LeakEvent (titik)
+      conditionSnapshot: 3, // PipeConditionSnapshot (tabel: material, panjang, asset_type)
+      failurePrediction: 5, // PipeFailurePrediction (garis: pred_time_years, risk_horizon)
+    },
+    consumptionClustersUrl: "https://services8.arcgis.com/mpSDBlkEzjS62WgX/arcgis/rest/services/Water_Consumption_Analytics_Map_WFL1/FeatureServer/0",
     consumptionWebMapId: "3b265bf09f8b4d869f43070122c06814",
     // Konsumsi pelanggan (opsional; null = KPI konsumsi tidak ditampilkan).
     // joinField berisi GlobalID Water Device UN (lowercase, tanpa kurung kurawal).

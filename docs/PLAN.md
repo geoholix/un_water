@@ -54,7 +54,7 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 ### F3 — Command Center dan Digital Twin
 | ID | Tugas | Kriteria selesai | Status |
 | --- | --- | --- | --- |
-| F3.1 | Command Center: KPI, grafik, peta risiko, top 20 | 5 KPI dan 3 grafik dari data asli | ⏳ |
+| F3.1 | Command Center: KPI, grafik, peta risiko, top 20 | 5 KPI dan 3 grafik dari data asli | ✅ `command.html` (risiko = `risk_horizon` sampai F1.1 ada) |
 | F3.2 | Digital Twin: SceneView bawah tanah, pipa 3D per risiko, opasitas ground | Pipa terlihat di bawah ground | ⏳ |
 | F3.3 | Pipe passport + time slider | Klik pipa → passport | ⏳ |
 | F3.4 | What-if 3D memakai hasil UN.3 | Valve dan pelanggan terdampak tampil di scene | ⏳ |

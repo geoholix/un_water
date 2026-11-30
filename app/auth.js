@@ -13,8 +13,9 @@ const [IdentityManager, OAuthInfo] = await $arcgis.import([
  * @param {boolean} [opts.requireTigerSignIn] paksa login Tiger di awal (AI Assistant)
  * @param {boolean} [opts.gisUserLogin] paksa login user di portal GIS (mis. untuk trace dengan lisensi user)
  * @param {string|null} [opts.gisPortalUrl] portal pemilik service UN (dari rest/info); default GIS_PORTAL_URL di .env
+ * @param {boolean} [opts.skipGis] halaman yang hanya memakai data tiger (mis. Command Center): lewati portal GIS
  */
-export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false, gisPortalUrl = null } = {}) {
+export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false, gisPortalUrl = null, skipGis = false } = {}) {
   let cfg;
   try {
     cfg = await fetch("./api/auth-config").then((r) => r.json());
@@ -49,7 +50,9 @@ export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false
   let gis = false;
   let gisMode = null;
   const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  if (cfg.gis.clientId && (gisUserLogin || !isLocal)) {
+  if (skipGis) {
+    // halaman tanpa Utility Network
+  } else if (cfg.gis.clientId && (gisUserLogin || !isLocal)) {
     const info = new OAuthInfo({ appId: cfg.gis.clientId, portalUrl: cfg.gis.portalUrl, popup: false, flowType: "authorization-code" });
     IdentityManager.registerOAuthInfos([info]);
     const sharing = `${cfg.gis.portalUrl}/sharing`;

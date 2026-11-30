@@ -35,3 +35,48 @@ calcite-navigation { border-bottom: 4px solid transparent; border-image: linear-
 /* Kanvas diagram tetap terang di kedua mode: simbol diagram dari server dirancang untuk latar terang */
 #schematic-view { height: calc(60vh - 170px); min-height: 180px; margin: 0 12px 12px; background: #fafafa; border: 1px solid var(--calcite-color-border-3); }
 #make-schematic { margin-top: 8px; }
+/* F3.1 — Command Center (command.html) */
+.cc { height: 100%; overflow: auto; box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px; background: var(--calcite-color-background); }
+.cc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.cc-tag { display: inline-block; background: #34ac46; color: #fff; font-size: 10px; letter-spacing: 0.06em; padding: 3px 8px; }
+.cc-title { margin: 8px 0 4px; font-size: 24px; font-weight: 500; color: var(--calcite-color-brand); }
+.cc-head .note { margin: 0; }
+.cc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.cc-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--calcite-color-foreground-1); border-top: 4px solid var(--kpi); }
+.cc-kpi-label { font-size: 10px; letter-spacing: 0.06em; color: var(--calcite-color-text-2); }
+.cc-kpi-value { font-size: 28px; font-weight: 500; color: var(--calcite-color-text-1); }
+.cc-kpi-sub { font-size: 12px; color: var(--calcite-color-text-3); }
+.cc-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.cc-map-card { flex: 3 1 520px; min-width: 0; min-height: 460px; position: relative; background: var(--calcite-color-foreground-1); }
+#cc-map { position: absolute; inset: 0; }
+.cc-map-filter { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; font-size: 12px; background: var(--calcite-color-foreground-1); color: var(--calcite-color-text-1); border: 1px solid var(--calcite-color-brand); }
+.cc-map-filter[hidden] { display: none; }
+.cc-charts { flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.cc-card { background: var(--calcite-color-foreground-1); padding: 14px 16px; }
+.cc-card h2 { margin: 0 0 2px; font-size: 15px; font-weight: 500; color: var(--calcite-color-brand); }
+.cc-card-sub { display: block; margin: 0 0 10px; font-size: 11px; color: var(--calcite-color-text-3); }
+.cc-bars { display: flex; align-items: flex-end; gap: 4px; height: 100px; border-bottom: 1px solid var(--calcite-color-border-2); }
+.cc-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.cc-bar span { display: block; width: 100%; min-height: 2px; background: #0079c2; border-radius: 4px 4px 0 0; }
+.cc-bar:hover span, .cc-bar:focus-visible span { background: #00619b; }
+.cc-bar.active span { background: #004575; }
+.cc-bar:focus-visible { outline: 2px solid var(--calcite-color-brand); outline-offset: 1px; }
+.cc-bars-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--calcite-color-text-3); }
+.cc-hbars { display: flex; flex-direction: column; gap: 6px; }
+.cc-hbar { display: grid; grid-template-columns: minmax(90px, 40%) 1fr 44px; gap: 8px; align-items: center; font-size: 12px; color: var(--calcite-color-text-2); }
+.cc-hbar-track { height: 12px; display: block; }
+.cc-hbar-track span { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
+.cc-hbar-value { text-align: right; color: var(--calcite-color-text-1); font-variant-numeric: tabular-nums; }
+.cc-table-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cc-table-wrap { overflow-x: auto; margin-top: 6px; }
+.cc-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; color: var(--calcite-color-text-1); }
+.cc-table th { text-align: left; padding: 8px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--calcite-color-text-2); border-bottom: 2px solid var(--calcite-color-brand); }
+.cc-table td { padding: 7px 8px; border-bottom: 1px solid var(--calcite-color-border-3); font-variant-numeric: tabular-nums; }
+.cc-table tbody tr { cursor: pointer; }
+.cc-table tbody tr:hover, .cc-table tbody tr.selected { background: var(--calcite-color-foreground-2); }
+.cc-table tbody tr:focus-visible { outline: 2px solid var(--calcite-color-brand); outline-offset: -2px; }
+.cc-badge { display: inline-block; padding: 2px 8px; font-size: 11px; }
+.cc-bar { flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.cc-bar em { font-style: normal; font-size: 10px; text-align: center; color: var(--calcite-color-text-2); margin-bottom: 2px; }
+.cc-bars-axis { gap: 4px; }
+.cc-bars-axis span { flex: 1; text-align: center; }
