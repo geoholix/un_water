@@ -131,37 +131,72 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
     runBtn.disabled = !state.configId || !state.locations.some((l) => l.type === "starting-point");
   }
 
+  /**
+   * Tambah titik awal / barrier dari fitur UN (klik peta atau agent).
+   * @param {__esri.Graphic} g fitur dengan layer + atribut lengkap (globalid, assetgroup, assettype)
+   * @param {"starting-point"|"barrier"} type
+   * @param {__esri.Point} [mapPoint] titik klik; tanpa ini lokasi di tengah pipa (percentAlong 0.5)
+   * @returns {object} lokasi yang ditambahkan
+   */
+  function addLocation(g, type, mapPoint = null) {
+    const tl = un.createTraceLocation(g, type); // melempar error bila fitur bukan fitur jaringan
+    if (!tl.globalId) throw new Error("Fitur tidak memiliki GlobalID (cek outFields layer).");
+    let marker = g.geometry;
+    if (g.geometry?.type === "polyline") {
+      if (mapPoint) {
+        tl.percentAlong = percentAlongLine(g.geometry, mapPoint);
+        marker = mapPoint;
+      } else {
+        tl.percentAlong = 0.5;
+        marker = g.geometry.extent?.center; // perkiraan posisi penanda
+      }
+    } else if (g.geometry?.type !== "point") {
+      marker = mapPoint ?? g.geometry?.extent?.center;
+    }
+    const graphic = new Graphic({ geometry: marker, symbol: SYMBOLS[type] });
+    locLayer.add(graphic);
+    const name = attr(g, "assetid") ?? `OID ${attr(g, "objectid") ?? "?"}`;
+    const loc = { type, traceLocation: tl, graphic, label: `${g.layer?.title ?? "Fitur"} · ${name}` };
+    state.locations.push(loc);
+    refresh();
+    return loc;
+  }
+
   // --- Klik peta → titik awal / barrier pada fitur Utility Network ---
   view.on("click", async (evt) => {
     if (modeCtl.value === "select") return; // mode Pilih ditangani schematic.js (sorot peta ↔ diagram)
     const hit = await view.hitTest(evt);
     const r = hit.results.find((res) => res.type === "graphic" && res.graphic.layer && un.isUtilityLayer(res.graphic.layer));
     if (!r) return;
-    const type = modeCtl.value === "barrier" ? "barrier" : "starting-point";
-    const g = r.graphic;
-    let tl;
     try {
-      tl = un.createTraceLocation(g, type);
+      addLocation(r.graphic, modeCtl.value === "barrier" ? "barrier" : "starting-point", r.mapPoint);
     } catch (err) {
       setStatus("warning", `Fitur ini tidak bisa dipakai sebagai lokasi trace: ${err.message}`);
-      return;
     }
-    if (!tl.globalId) {
-      setStatus("warning", "Fitur tidak memiliki GlobalID (cek outFields layer).");
-      return;
-    }
-    if (g.geometry?.type === "polyline") tl.percentAlong = percentAlongLine(g.geometry, r.mapPoint);
-    const marker = g.geometry?.type === "point" ? g.geometry : r.mapPoint;
-    const graphic = new Graphic({ geometry: marker, symbol: SYMBOLS[type] });
-    locLayer.add(graphic);
-    const layerTitle = g.layer.title ?? "Fitur";
-    state.locations.push({ type, traceLocation: tl, graphic, label: `${layerTitle} · OID ${attr(g, "objectid") ?? "?"}` });
-    refresh();
   });
 
-  // --- Jalankan trace ---
-  runBtn.addEventListener("click", async () => {
+  /** Pilih trace configuration (juga di daftar panel). */
+  function setConfig(globalId) {
+    state.configId = globalId;
+    for (const item of cfgList.querySelectorAll("calcite-list-item")) item.selected = item.value === globalId;
+    refresh();
+  }
+
+  function clear() {
+    state.locations = [];
+    state.lastResult = null;
+    locLayer.removeAll();
+    resultLayer.removeAll();
+    showResult(null);
+    onResult?.(null);
+    refresh();
+  }
+
+  // --- Jalankan trace (tombol atau agent). Melempar error bila gagal; menunggu onResult (dampak, schematic). ---
+  async function run() {
     const cfg = configs.find((c) => c.globalId === state.configId);
+    if (!cfg) throw new Error("Pilih trace configuration.");
+    if (!state.locations.some((l) => l.type === "starting-point")) throw new Error("Tambahkan minimal satu titik awal.");
     runBtn.loading = true;
     resultLayer.removeAll();
     showResult(null);
@@ -181,25 +216,19 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
       showResult(result, cfg);
       await drawResult(result);
       if (window.app) window.app.lastTrace = state.lastResult;
-      onResult?.(state.lastResult);
+      await onResult?.(state.lastResult);
+      return state.lastResult;
     } catch (err) {
       console.error("[trace]", err);
       const detail = err.details?.messages?.join(" ") ?? "";
       setResultNotice("danger", `Trace gagal: ${err.message} ${detail}`.trim());
+      throw new Error(`${err.message} ${detail}`.trim());
     } finally {
       runBtn.loading = false;
     }
-  });
-
-  clearBtn.addEventListener("click", () => {
-    state.locations = [];
-    state.lastResult = null;
-    locLayer.removeAll();
-    resultLayer.removeAll();
-    showResult(null);
-    onResult?.(null);
-    refresh();
-  });
+  }
+  runBtn.addEventListener("click", () => run().catch(() => {}));
+  clearBtn.addEventListener("click", clear);
 
   $("zoom-result").addEventListener("click", () => {
     if (resultLayer.graphics.length) view.goTo(resultLayer.graphics.toArray()).catch(() => {});
@@ -297,5 +326,6 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
   }
 
   refresh();
+  Object.assign(state, { addLocation, setConfig, clear, run, groupElements, zoomToResult: () => $("zoom-result").click() });
   return state;
 }

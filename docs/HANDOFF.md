@@ -15,6 +15,8 @@
 - **CFG — app configurable dari URL service (diuji di browser 1 Des).** `config.js` → `un.serviceUrl` (wajib) + `un.webMapId` (opsional). `app/un-source.js`: `normalizeServiceUrl`, `resolvePortalUrl` (`rest/info` → `owningSystemUrl`, dipakai `initAuth({ gisPortalUrl })`), `loadNetwork` (mode service: `Layer.fromArcGISServerUrl` + `new UtilityNetwork({ layerUrl })` + `queryNamedTraceConfigurations()`; mode web map seperti sebelumnya), `queryNetworkExtent` (zoom awal). `impact.js` tanpa nama layer (query per network source), nama trace config & asset group dari `un.isolation`; `tiger.consumption` opsional. `schematic.js`: template & warna edge dari `un.diagram`, asset group lain warna otomatis. Default config sekarang **mode service** (`webMapId: null`).
   - Uji mode service: Water Line OID 246 → Valve Isolation Impact 97 fitur, 1 valve Systm-Vlv-1446, 18 pelanggan, diagram 58/57 — sama dengan mode web map. Mode web map (`feda1388…`) juga dimuat.
 - **Layar loading (1 Des).** `#app-loader` (HTML + CSS inline di `<head>` `index.html`) menutupi `calcite-shell` (`body:not(.app-ready)`) sampai komponen Calcite terdefinisi, peta siap dan layer jaringan selesai digambar (maks. 15 dtk); teks langkah: portal → Utility Network → peta → menggambar jaringan. Error → loader hilang dan pesan tampil di panel; cadangan 45 dtk.
+- **F5.1/F5.2 Ask AquaTwin — jalan (diuji di browser 1 Des, login Tiger).** Panel kanan `arcgis-assistant` (`app/assistant.js`) + custom agent `aquatwin-network` (`app/un-agent.js`, SkillAgent, `alwaysUseAgentId`). Tool: `cari_fitur` (asset ID → zoom + sorot), `jalankan_trace` (asset ID titik awal/barrier + nama trace config; isolasi → valve ditutup, pelanggan, konsumsi dari `lastImpact`), `buat_schematic` (layout). Tool memakai API baru `trace.js` (`addLocation`, `setConfig`, `clear`, `run`) sehingga hasil tampil di panel & peta yang sama. Padding kanan peta mengikuti panel asisten.
+  - Uji: "Jika pipa Wtr-Mn-4259 pecah, siapa yang kehilangan air?" → Valve Isolation Impact, valve Systm-Vlv-1453, 10 pelanggan, 3.156 m³; "Valve mana yang harus ditutup…" → Systm-Vlv-1453; "Buat schematic…" → 32 junction / 31 edge.
 - Repo GitHub: https://github.com/geoholix/un_water (`main` sudah di-push)
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
@@ -48,6 +50,9 @@
 
 - `Layer.fromArcGISServerUrl({ properties: { title } })` menerapkan `title` ke semua sublayer — set `group.title` sesudahnya.
 - Mode service: urutan trace configuration mengikuti server (Connected pertama); simbologi dari service, bukan web map.
+
+- **Agent bawaan arcgis-assistant (navigation/data exploration/help) tidak dipakai di halaman Network:** dengan `reference-element` ke peta jaringan muncul "WebMap portal item is missing" (mode service) atau "Embeddings not found for this web map" (web map Enterprise `feda1388…`); pengecekan embeddings berlaku untuk seluruh asisten, juga bila hanya navigation agent. Portal GIS 12.1 (AI components untuk Enterprise mulai 12.2). Data exploration bawaan bisa dipasang nanti di Command Center memakai web map tiger + embeddings (generate oleh owner).
+- Agent memakai titik awal di tengah pipa (`percentAlong` 0,5); hasil bisa beda dari klik manual bila pipa melewati valve (Wtr-Mn-4259 / OID 246: agent → Systm-Vlv-1453, 10 pelanggan; klik di segmen lain → Systm-Vlv-1446, 18 pelanggan).
 
 ## Cara cek cepat
 - `npm start` → http://localhost:8090 → login portal GIS → peta UN + notice hijau "Terhubung. 3 trace configuration tersedia."

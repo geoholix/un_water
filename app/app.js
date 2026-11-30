@@ -99,10 +99,8 @@ try {
     signedIn: () => !!IdentityManager.findCredential(`${CONFIG.portalUrl}/sharing`),
   };
   let impact, schematic;
-  const onResult = (t) => {
-    impact?.update(t);
-    schematic?.update(t);
-  };
+  // Promise: agent menunggu dampak isolasi selesai sebelum menjawab
+  const onResult = (t) => Promise.all([impact?.update(t), schematic?.update(t)]);
   window.app.trace = setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult });
   // UN.3 — dampak isolasi (valve ditutup, pelanggan terdampak, konsumsi tiger)
   impact = setupImpact({ mapEl, webmap, un, configs, $, trace: window.app.trace, tiger, options: CONFIG.un.isolation ?? {} });
@@ -117,6 +115,17 @@ try {
 }
 
 // --- F5.1 Panel AI Assistant (Ask AquaTwin) — setelah initAuth agar OAuth tiger sudah terdaftar ---
+// Custom agent AquaTwin Network (F5.2): butuh Utility Network yang sudah dimuat
 const { setupAssistant } = await import("./assistant.js");
-const assistant = setupAssistant({ $, tigerPortalUrl: CONFIG.portalUrl });
+let agent = null, agentId = null;
+if (window.app?.trace) {
+  try {
+    const mod = await import("./un-agent.js");
+    agent = await mod.buildAgent(window.app, { isolation: CONFIG.un?.isolation });
+    agentId = mod.AGENT_ID;
+  } catch (err) {
+    console.error("[assistant] agent gagal dibuat", err);
+  }
+}
+const assistant = setupAssistant({ $, tigerPortalUrl: CONFIG.portalUrl, agent, agentId, mapEl });
 if (window.app) window.app.assistant = assistant;

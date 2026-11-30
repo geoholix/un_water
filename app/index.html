@@ -99,21 +99,17 @@
         </calcite-panel>
       </calcite-shell-panel>
 
-      <!-- Panel kanan: AI Assistant (F5.1) — AI Assistants ArcGIS Online (tiger), agent bawaan + custom agent (F5.2) -->
+      <!-- Panel kanan: AI Assistant (F5.1/F5.2) — AI Assistants ArcGIS Online (tiger) + custom agent AquaTwin Network
+           (app/un-agent.js). Agent bawaan (navigation/data exploration/help) tidak dipakai: butuh web map dengan embeddings. -->
       <calcite-shell-panel slot="panel-end" id="assistant-panel" collapsed width="l">
         <calcite-panel>
           <arcgis-assistant
             log-enabled
             copy-enabled
-            reference-element="#un-map"
             heading="Ask AquaTwin"
             description="Tanya jaringan air dengan bahasa biasa."
-            entry-message="Halo! Saya bisa membawa peta ke lokasi atau fitur, menjawab pertanyaan tentang layer di peta, dan menjelaskan apa yang bisa saya bantu."
-          >
-            <arcgis-assistant-navigation-agent></arcgis-assistant-navigation-agent>
-            <arcgis-assistant-data-exploration-agent></arcgis-assistant-data-exploration-agent>
-            <arcgis-assistant-help-agent></arcgis-assistant-help-agent>
-          </arcgis-assistant>
+            entry-message="Halo! Sebut asset ID pipa atau valve. Saya bisa membawa peta ke fitur itu, menjalankan trace, menghitung siapa yang kehilangan air bila pipa pecah, dan membuat schematic diagram."
+          ></arcgis-assistant>
         </calcite-panel>
       </calcite-shell-panel>
 

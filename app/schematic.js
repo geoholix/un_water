@@ -399,9 +399,11 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer, opt
   }
 
   // --- Buat diagram dari trace terakhir ---
-  async function create() {
+  /** @param {{ layout?: string }} [opts] nilai layout (mis. "ForceDirectedDiagramLayout"); default pilihan dropdown */
+  async function create(opts = {}) {
     const last = trace.lastResult;
     if (!last) return;
+    if (typeof opts.layout === "string" && LAYOUTS.some((l) => l.value === opts.layout)) layoutSelect.value = opts.layout;
     btn.loading = true;
     panel.hidden = false;
     panel.collapsed = false;

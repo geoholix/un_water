@@ -1,6 +1,7 @@
-// F5.1 — Panel "Ask AquaTwin": komponen arcgis-assistant (beta, SDK 5.2) dengan agent bawaan
-// navigation, data exploration dan help (markup di index.html). Model AI dari AI Assistants ArcGIS Online (tiger):
-// user harus login tiger (named user, org dengan fitur AI aktif). Custom agent trace/schematic menyusul (F5.2).
+// F5.1 — Panel "Ask AquaTwin": komponen arcgis-assistant (beta, SDK 5.2) + custom agent AquaTwin Network (un-agent.js).
+// Model AI dari AI Assistants ArcGIS Online (tiger): user harus login tiger (named user, org dengan fitur AI aktif).
+// Agent bawaan (navigation/data exploration/help) tidak dipakai: butuh reference-element ke web map dengan embeddings,
+// sedangkan peta jaringan berasal dari service Enterprise ("WebMap portal item is missing" / "Embeddings not found").
 // Pola login/remount mengikuti economicimpact/app/knowledge.js.
 const [esriConfig, IdentityManager] = await $arcgis.import([
   "@arcgis/core/config.js",
@@ -10,18 +11,20 @@ const [esriConfig, IdentityManager] = await $arcgis.import([
 esriConfig.applicationName = "AquaTwin"; // disarankan FAQ AI components
 
 const SUGGESTED_PROMPTS = [
-  "Bawa peta ke Water Line dengan asset ID Wtr-Mn-4259.",
-  "Berapa jumlah Service Connection di peta ini?",
-  "Apa saja yang bisa kamu bantu di peta ini?",
+  "Jika pipa Wtr-Mn-4259 pecah, siapa yang kehilangan air?",
+  "Valve mana yang harus ditutup untuk mengisolasi Wtr-Mn-4259?",
+  "Buat schematic diagram dari hasil trace itu.",
 ];
 
 /**
  * @param {object} opts
  * @param {(id: string) => HTMLElement} opts.$
  * @param {string} opts.tigerPortalUrl portal ArcGIS Online dengan AI Assistants
- * @param {Array<() => HTMLElement>} [opts.extraAgents] elemen agent tambahan (F5.2)
+ * @param {object} [opts.agent] custom agent (SkillAgent) — semua pesan diarahkan ke agent ini
+ * @param {string} [opts.agentId]
+ * @param {object} [opts.mapEl] arcgis-map: padding kanan mengikuti panel asisten
  */
-export function setupAssistant({ $, tigerPortalUrl, extraAgents = [] }) {
+export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null, mapEl = null }) {
   const panel = $("assistant-panel");
   const toggleBtn = $("toggle-assistant");
   let assistant = document.querySelector("arcgis-assistant");
@@ -30,13 +33,26 @@ export function setupAssistant({ $, tigerPortalUrl, extraAgents = [] }) {
     panel.collapsed = !open;
     toggleBtn.appearance = open ? "solid" : "outline";
     toggleBtn.setAttribute("aria-pressed", String(open));
+    // Shell content-behind: panel menutupi peta → geser pusat peta (padding adalah Accessor, salin per properti)
+    const view = mapEl?.view;
+    if (view) {
+      requestAnimationFrame(() => {
+        const { top, left, bottom } = view.padding;
+        view.padding = { top, left, bottom, right: open ? panel.offsetWidth : 0 };
+      });
+    }
   }
   setOpen(false);
   toggleBtn.addEventListener("click", () => setOpen(panel.collapsed));
 
   function configure(el) {
     el.suggestedPrompts = SUGGESTED_PROMPTS;
-    for (const make of extraAgents) el.appendChild(make());
+    if (agent) {
+      const agentEl = document.createElement("arcgis-assistant-agent");
+      agentEl.agent = agent;
+      el.appendChild(agentEl);
+      if (agentId) el.alwaysUseAgentId = agentId; // tanpa routing orchestrator
+    }
     el.addEventListener("arcgisError", (evt) => console.warn("[assistant]", evt.detail));
   }
 
@@ -44,8 +60,7 @@ export function setupAssistant({ $, tigerPortalUrl, extraAgents = [] }) {
   // (atau baru dibuat setelah login) → pasang ulang elemen selama percakapan masih kosong.
   function remount() {
     if (assistant.messages?.length) return;
-    const fresh = assistant.cloneNode(true); // ikut menyalin elemen agent bawaan
-    fresh.querySelectorAll("arcgis-assistant-agent").forEach((n) => n.remove());
+    const fresh = assistant.cloneNode(false);
     assistant.replaceWith(fresh);
     assistant = fresh;
     configure(fresh);

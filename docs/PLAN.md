@@ -67,8 +67,8 @@ Status: ✅ selesai · 🔄 sedang · ⏳ belum.
 ### F5 — AI Assistant dan demo
 | ID | Tugas | Kriteria selesai | Status |
 | --- | --- | --- | --- |
-| F5.1 | `arcgis-assistant` + agent navigation/data exploration/help; web map siap (metadata + embeddings) | Pertanyaan data dijawab dari layer | ⏳ |
-| F5.2 | Custom agent `trace_network` dan `create_schematic` (SkillAgent) | "Jika pipa ini pecah, siapa yang kehilangan air?" dijawab dari trace live | ⏳ |
+| F5.1 | `arcgis-assistant` + agent navigation/data exploration/help; web map siap (metadata + embeddings) | Pertanyaan data dijawab dari layer | 🔄 panel + custom agent jalan; agent bawaan butuh web map + embeddings (pindah ke Command Center / web map tiger) |
+| F5.2 | Custom agent `trace_network` dan `create_schematic` (SkillAgent) | "Jika pipa ini pecah, siapa yang kehilangan air?" dijawab dari trace live | ✅ `aquatwin-network`: cari_fitur, jalankan_trace, buat_schematic |
 | F5.3 | Mode cadangan tanpa AI (fixture) | Demo jalan bila AI Assistants tidak tersedia | ⏳ |
 | F5.4 | Gladi 3x + video cadangan, lengkapi `docs/DEMO.md` | Demo 6 menit lancar | ⏳ |
 
