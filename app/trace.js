@@ -1,5 +1,6 @@
 // UN.2 — Panel trace: titik awal & barrier dari klik peta, named trace configuration, hasil per asset group + sorot di peta.
 // API SDK 5.2: UtilityNetwork.trace(), UtilityNetwork.createTraceLocation(), result.aggregatedGeometry.
+import { isQueryLayer, layerIdOf } from "./un-source.js";
 const [Graphic, GraphicsLayer] = await $arcgis.import([
   "@arcgis/core/Graphic.js",
   "@arcgis/core/layers/GraphicsLayer.js",
@@ -75,6 +76,21 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
   }
 
   const sources = buildSourceIndex(un.dataElement);
+  // Subnetwork line (layer "Water Network" di web map) menumpuk di atas pipa, tapi bukan lokasi trace yang valid
+  const subnetLineSources = new Set(
+    (un.dataElement?.domainNetworks ?? []).flatMap((d) => (d.edgeSources ?? []).filter((s) => s.utilityNetworkFeatureClassUsageType === "esriUNFCUTSubnetLine").map((s) => s.sourceId)),
+  );
+  /** Fitur jaringan yang bisa jadi titik awal / barrier (bukan subnetwork line, bukan graphic biasa). */
+  const isTraceable = (g) => {
+    if (!g?.layer) return false;
+    try {
+      if (!un.isUtilityLayer(g.layer)) return false;
+    } catch {
+      return false;
+    }
+    const sourceId = un.getSourceIdByLayerId(layerIdOf(g.layer));
+    return sourceId != null && !subnetLineSources.has(sourceId);
+  };
   const sourceTitle = (sourceId) => {
     const layerId = un.getLayerIdBySourceId(sourceId);
     const layer = webmap.allLayers.find((l) => (l.type === "subtype-group" || l.type === "feature") && l.layerId === layerId);
@@ -166,7 +182,7 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
   view.on("click", async (evt) => {
     if (modeCtl.value === "select") return; // mode Pilih ditangani schematic.js (sorot peta ↔ diagram)
     const hit = await view.hitTest(evt);
-    const r = hit.results.find((res) => res.type === "graphic" && res.graphic.layer && un.isUtilityLayer(res.graphic.layer));
+    const r = hit.results.find((res) => res.type === "graphic" && isTraceable(res.graphic));
     if (!r) return;
     try {
       addLocation(r.graphic, modeCtl.value === "barrier" ? "barrier" : "starting-point", r.mapPoint);
@@ -247,7 +263,7 @@ export function setupTrace({ mapEl, webmap, un, configs, $, setStatus, onResult 
     const infos = un.getObjectIdsFromElements(result.elements ?? []);
     await Promise.all(
       infos.map(async ({ layerUrl, objectIds }) => {
-        const layer = webmap.allLayers.find((l) => l.type === "feature" && `${l.url}/${l.layerId}` === layerUrl);
+        const layer = webmap.allLayers.find((l) => isQueryLayer(l) && `${l.url}/${l.layerId}` === layerUrl);
         if (!layer || !objectIds.length) return;
         for (let i = 0; i < objectIds.length; i += 1000) {
           const fs = await layer.queryFeatures({

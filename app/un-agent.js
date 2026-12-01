@@ -3,6 +3,7 @@
 // Enterprise (12.1) → dipakai custom agent saja (pola economicimpact/app/kg-agent.js), tanpa embeddings.
 // Tool memakai fungsi app yang sama dengan UI (trace.js, impact.js, schematic.js): hasil terlihat di peta & panel.
 // Model AI hanya MEMILIH tool & parameter; semua angka di jawaban berasal dari hasil tool.
+import { isQueryLayer, layerIdOf } from "./un-source.js";
 
 const [{ SkillAgent }, { FunctionTool }, { createSchema }] = await $arcgis.import([
   "@arcgis/ai-components/agent-utils/SkillAgent.js",
@@ -28,7 +29,7 @@ export async function buildAgent(app, { isolation = {} } = {}) {
   const view = mapEl.view;
   const configTitles = configs.map((c) => c.title);
   const utilityLayers = () =>
-    webmap.allLayers.filter((l) => l.type === "feature" && un.isUtilityLayer(l) && l.fields?.some((f) => f.name.toLowerCase() === "assetid")).toArray();
+    webmap.allLayers.filter((l) => isQueryLayer(l) && un.isUtilityLayer(l) && l.fields?.some((f) => f.name.toLowerCase() === "assetid")).toArray();
 
   /** Cari fitur UN menurut asset ID (persis, lalu sebagian) di semua layer jaringan. */
   async function findFeatures(assetId, { limit = 10 } = {}) {
@@ -56,7 +57,7 @@ export async function buildAgent(app, { isolation = {} } = {}) {
   });
   function assetGroupName(f) {
     const code = attr(f, "assetgroup");
-    const sourceId = un.getSourceIdByLayerId?.(f.layer?.layerId);
+    const sourceId = un.getSourceIdByLayerId?.(layerIdOf(f.layer));
     if (sourceId == null) return code;
     return trace.describe({ networkSourceId: sourceId, assetGroupCode: code }).assetGroup;
   }
@@ -85,7 +86,7 @@ export async function buildAgent(app, { isolation = {} } = {}) {
       if (app.schematic?.highlightOnMap && found[0].layer) {
         const f = found[0];
         await app.schematic.highlightOnMap(
-          { gid: attr(f, "globalid"), sourceId: un.getSourceIdByLayerId(f.layer.layerId), assetId: attr(f, "assetid"), assetGroup: assetGroupName(f) },
+          { gid: attr(f, "globalid"), sourceId: un.getSourceIdByLayerId(layerIdOf(f.layer)), assetId: attr(f, "assetid"), assetGroup: assetGroupName(f) },
           { zoom: false },
         );
       }

@@ -7,6 +7,7 @@
 //  4. queryDiagramContent (geometri + atribut) → layer klien di atas/bawah gambar server:
 //     edge tebal (warna per asset group), junction dengan label Asset ID, klik → sorot fitur di peta utama (UN.5)
 //  5. diagram sementara dihapus (deleteDiagram) saat diganti / panel ditutup
+import { isQueryLayer } from "./un-source.js";
 const [esriRequest, ArcGISMap, MapView, MapImageLayer, FeatureLayer, GraphicsLayer, Graphic] = await $arcgis.import([
   "@arcgis/core/request.js",
   "@arcgis/core/Map.js",
@@ -368,7 +369,7 @@ export function setupSchematic({ mapEl, webmap, un, $, trace, diagramServer, opt
     mapHiliteLayer.removeAll();
     const name = attrs.assetId || attrs.assetGroup || attrs.gid;
     const layerId = un.getLayerIdBySourceId(attrs.sourceId);
-    const layer = webmap.allLayers.find((l) => l.type === "feature" && l.layerId === layerId && un.isUtilityLayer(l));
+    const layer = webmap.allLayers.find((l) => isQueryLayer(l) && l.layerId === layerId && un.isUtilityLayer(l));
     if (!layer || !attrs.gid) {
       setNotice("warning", `${name}: layer sumber tidak ditemukan di peta.`);
       return;

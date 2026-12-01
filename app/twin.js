@@ -20,7 +20,7 @@ esriConfig.portalUrl = CONFIG.portalUrl;
 const { getTheme, onThemeChange } = await import("./theme.js");
 import { loaderText as pageLoaderText, pageReady, isActive, whenActive } from "./pages.js";
 const loaderText = (text) => pageLoaderText("twin", text);
-const { normalizeServiceUrl, resolvePortalUrl } = await import("./un-source.js");
+const { normalizeServiceUrl, resolveServiceUrl, resolvePortalUrl } = await import("./un-source.js");
 const { sceneBasemapSource } = await import("./view3d.js");
 
 const status = (kind, text) => {
@@ -55,22 +55,26 @@ const object3d = (primitive, color, size, height = size) => ({
 const below = (offset) => ({ mode: "relative-to-ground", offset, featureExpressionInfo: { expression: "0" } });
 
 // --- Login: tiger (risiko, kebocoran) + portal pemilik service UN ---
-const serviceUrl = normalizeServiceUrl(CONFIG.un?.serviceUrl);
+// un.serviceUrl opsional: bila kosong, URL service dibaca dari web map un.webMapId setelah login
+const configuredUrl = CONFIG.un?.serviceUrl ? normalizeServiceUrl(CONFIG.un.serviceUrl) : null;
+let serviceUrl = configuredUrl;
 const { initAuth } = await import("./auth.js");
 let auth = { tigerSignedIn: false, gis: false };
 loaderText("Menghubungkan ke portal…");
 try {
-  const gisPortalUrl = await resolvePortalUrl(serviceUrl).catch(() => null);
-  const authOpts = { gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl, requireTigerSignIn: true };
+  const gisPortalUrl = CONFIG.un?.portalUrl?.replace(/\/+$/, "") ?? (configuredUrl ? await resolvePortalUrl(configuredUrl).catch(() => null) : null);
+  const authOpts = { gisServiceUrls: configuredUrl ? [configuredUrl] : [], gisUserLogin: true, gisPortalUrl, requireTigerSignIn: true };
   // Dimuat di latar: tanpa redirect login sampai tab Digital Twin dibuka
   auth = await initAuth({ ...authOpts, interactive: isActive("twin") });
   if (!auth.tigerSignedIn || !auth.gis) {
     await whenActive("twin");
     auth = await initAuth(authOpts);
   }
+  if (auth.gis && !serviceUrl) serviceUrl = await resolveServiceUrl({ webMapId: CONFIG.un?.webMapId, portalUrl: gisPortalUrl ?? auth.gisPortalUrl });
 } catch (err) {
   console.warn("[twin] login", err);
 }
+if (!serviceUrl) auth.gis = false; // tanpa URL service → pipa dari tiger saja
 loaderText("Memuat pipa dan risiko…");
 $("twin-auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? "login" : "tidak tersedia"}`;
 

@@ -18,6 +18,34 @@ export function normalizeServiceUrl(url) {
   return m[1];
 }
 
+/**
+ * URL FeatureServer Utility Network: dari `un.serviceUrl` bila diisi, bila tidak dari web map `un.webMapId`
+ * (properti `utilityNetworks[].url` di JSON web map; cadangan: layer operasional pertama berupa FeatureServer).
+ * Web map biasanya privat → panggil setelah login portal.
+ * @param {object} opts
+ * @param {string|null} [opts.serviceUrl]
+ * @param {string|null} [opts.webMapId]
+ * @param {string|null} [opts.portalUrl] portal pemilik web map
+ */
+export async function resolveServiceUrl({ serviceUrl = null, webMapId = null, portalUrl = null }) {
+  if (serviceUrl) return normalizeServiceUrl(serviceUrl);
+  if (!webMapId) throw new Error("Isi un.webMapId (atau un.serviceUrl) di config.js.");
+  if (!portalUrl) throw new Error("Portal web map tidak diketahui: isi un.portalUrl di config.js atau GIS_PORTAL_URL di .env.");
+  const base = portalUrl.replace(/\/+$/, "");
+  const data = (await esriRequest(`${base}/sharing/rest/content/items/${webMapId}/data`, { query: { f: "json" } })).data ?? {};
+  const isFs = (u) => /\/FeatureServer(\/\d+)?\/?$/i.test(u ?? "");
+  const flat = (layers = []) => layers.flatMap((l) => [l, ...flat(l.layers)]);
+  const url = data.utilityNetworks?.find((u) => isFs(u.url))?.url ?? flat(data.operationalLayers).find((l) => isFs(l.url))?.url;
+  if (!url) throw new Error(`Web map ${webMapId} tidak berisi Utility Network / FeatureServer.`);
+  return normalizeServiceUrl(url);
+}
+
+/** Layer yang bisa di-query: web map memakai SubtypeGroupLayer, mode service memakai FeatureLayer. */
+export const isQueryLayer = (l) => l?.type === "feature" || l?.type === "subtype-group";
+
+/** layerId service untuk layer sebuah fitur (hasil query SubtypeGroupLayer menempel ke subtype-sublayer). */
+export const layerIdOf = (layer) => layer?.layerId ?? layer?.parent?.layerId;
+
 /** URL service lain di folder yang sama: UtilityNetworkServer, NetworkDiagramServer. */
 export const siblingServiceUrl = (serviceUrl, type) => serviceUrl.replace(/\/FeatureServer$/i, `/${type}`);
 
@@ -89,7 +117,7 @@ export async function loadNetwork({ serviceUrl, webMapId = null, portalUrl = nul
 
 /** Extent seluruh layer UN dalam spatial reference view (mode service: map tanpa extent awal). */
 export async function queryNetworkExtent(map, un, spatialReference) {
-  const layers = map.allLayers.filter((l) => l.type === "feature" && un.isUtilityLayer(l) && l.visible).toArray();
+  const layers = map.allLayers.filter((l) => isQueryLayer(l) && un.isUtilityLayer(l) && l.visible).toArray();
   const extents = await Promise.all(
     layers.map((l) => l.queryExtent({ where: "1=1", outSpatialReference: spatialReference }).then((r) => (r.count ? r.extent : null)).catch(() => null)),
   );

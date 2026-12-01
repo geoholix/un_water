@@ -5,6 +5,7 @@
 //  - Konsumsi       = tiger.consumption (opsional) — joinField = globalid fitur UN (lowercase, tanpa kurung kurawal).
 // Kedua trace memakai lokasi yang sama; trace yang sudah dijalankan user dipakai ulang.
 // Fitur di-query lewat network source elemen trace (un.getLayerIdBySourceId), bukan nama layer.
+import { isQueryLayer } from "./un-source.js";
 const [Graphic, GraphicsLayer, FeatureLayer, IdentityManager] = await $arcgis.import([
   "@arcgis/core/Graphic.js",
   "@arcgis/core/layers/GraphicsLayer.js",
@@ -74,7 +75,7 @@ export function setupImpact({ mapEl, webmap, un, configs, $, trace, tiger, optio
     const results = await Promise.all(
       [...bySource].map(async ([sourceId, els]) => {
         const layerId = un.getLayerIdBySourceId(sourceId);
-        const layer = webmap.allLayers.find((l) => l.type === "feature" && l.layerId === layerId && un.isUtilityLayer(l));
+        const layer = webmap.allLayers.find((l) => isQueryLayer(l) && l.layerId === layerId && un.isUtilityLayer(l));
         if (!layer) return [];
         const gidField = layer.globalIdField || "globalid";
         const groupOf = new Map(els.map((e) => [e.globalId.toUpperCase(), trace.describe(e).assetGroup]));

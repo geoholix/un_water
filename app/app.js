@@ -1,5 +1,5 @@
 // AquaTwin — halaman Network: peta Utility Network (ArcGIS Enterprise) + trace + schematic + AI Assistant
-// Sumber Utility Network dikonfigurasi di config.js (un.serviceUrl); lihat app/un-source.js.
+// Sumber Utility Network dikonfigurasi di config.js (un.webMapId atau un.serviceUrl); lihat app/un-source.js.
 const CONFIG = window.APP_CONFIG;
 
 // --- Layar loading: diatur shell.js (satu layar loading untuk semua halaman) ---
@@ -21,19 +21,20 @@ const setStatus = (kind, text) => {
 const { getTheme, onThemeChange } = await import("./theme.js");
 const basemapFor = (theme) => (theme === "dark" ? CONFIG.un?.basemapDark ?? "dark-gray-vector" : CONFIG.un?.basemap ?? "gray-vector");
 
-const { normalizeServiceUrl, resolvePortalUrl, loadNetwork, queryNetworkExtent } = await import("./un-source.js");
+const { normalizeServiceUrl, resolveServiceUrl, resolvePortalUrl, loadNetwork, queryNetworkExtent } = await import("./un-source.js");
 const mapEl = $("un-map");
 
 try {
-  const serviceUrl = normalizeServiceUrl(CONFIG.un?.serviceUrl);
+  // un.serviceUrl opsional: bila kosong, URL service dibaca dari web map setelah login
+  const configuredUrl = CONFIG.un?.serviceUrl ? normalizeServiceUrl(CONFIG.un.serviceUrl) : null;
 
-  // --- Login: tiger (user) + login OAuth user di portal pemilik service UN ---
+  // --- Login: tiger (user) + login OAuth user di portal pemilik service UN / web map ---
   // Token aplikasi GIS ditolak portal ("Invalid Referer", lihat docs/HANDOFF.md) → login user.
   loaderText("Menghubungkan ke portal…");
-  const gisPortalUrl = await resolvePortalUrl(serviceUrl);
+  const gisPortalUrl = CONFIG.un?.portalUrl?.replace(/\/+$/, "") ?? (configuredUrl ? await resolvePortalUrl(configuredUrl) : null);
   const { initAuth } = await import("./auth.js");
   // Dimuat di latar (tab lain aktif): jangan redirect login; tunggu sampai tab Network dibuka
-  const authOpts = { gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl };
+  const authOpts = { gisServiceUrls: configuredUrl ? [configuredUrl] : [], gisUserLogin: true, gisPortalUrl };
   let auth = await initAuth({ ...authOpts, interactive: isActive("network") });
   if (!auth.gis) {
     await whenActive("network");
@@ -43,10 +44,12 @@ try {
 
   // --- Utility Network dari service (atau web map opsional) ---
   loaderText("Memuat Utility Network…");
+  const portalUrl = gisPortalUrl ?? auth.gisPortalUrl;
+  const serviceUrl = await resolveServiceUrl({ serviceUrl: configuredUrl, webMapId: CONFIG.un.webMapId, portalUrl });
   const net = await loadNetwork({
     serviceUrl,
     webMapId: CONFIG.un.webMapId,
-    portalUrl: gisPortalUrl ?? auth.gisPortalUrl,
+    portalUrl,
     basemap: basemapFor(getTheme()),
     hiddenLayers: CONFIG.un.hiddenLayers,
   });
@@ -67,7 +70,7 @@ try {
   const NETWORK_GLOW = "drop-shadow(0px, 0px, 1.5px, #ffffff) drop-shadow(0px, 0px, 3px, #4fa8e0)";
   const applyNetworkGlow = (t) =>
     webmap.allLayers.forEach((l) => {
-      if (l.type === "feature" && un.isUtilityLayer(l)) l.effect = t === "dark" ? NETWORK_GLOW : null;
+      if ((l.type === "feature" || l.type === "subtype-group") && un.isUtilityLayer(l)) l.effect = t === "dark" ? NETWORK_GLOW : null;
     });
   applyNetworkGlow(getTheme());
   onThemeChange(applyNetworkGlow);
@@ -123,7 +126,7 @@ try {
   window.app.dumpSchema = async () => {
     const [esriRequest] = await $arcgis.import(["@arcgis/core/request.js"]);
     const { buildSchemaMarkdown, DEFAULT_SERVICES } = await import("./tools/schema-dump.js");
-    const services = DEFAULT_SERVICES.map((s, i) => (i === 0 && CONFIG.un?.serviceUrl ? { ...s, url: CONFIG.un.serviceUrl.replace(/\/$/, "") } : s));
+    const services = DEFAULT_SERVICES.map((s, i) => (i === 0 ? { ...s, url: net.serviceUrl } : s));
     const request = async (url, query) => (await esriRequest(url, { query: { f: "json", ...query }, responseType: "json" })).data;
     const md = await buildSchemaMarkdown({ request, services, log: console.log });
     const r = await fetch("/api/dev/schema", { method: "POST", headers: { "Content-Type": "text/markdown", "X-AquaTwin-Dev": "1" }, body: md });

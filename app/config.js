@@ -1,24 +1,28 @@
 // Konfigurasi AquaTwin
 //
-// Ganti Utility Network: cukup ubah `un.serviceUrl` ke FeatureServer Utility Network yang baru.
-// Semua yang lain diturunkan otomatis dari service:
-//   - layer Utility Network   → controllerDatasetLayers.utilityNetworkLayerId
-//   - trace configuration     → UtilityNetwork.queryNamedTraceConfigurations()
-//   - layer peta              → semua layer di FeatureServer
+// Ganti Utility Network: cukup ubah `un.webMapId` ke web map (di portal Enterprise) yang berisi Utility Network.
+// Semua yang lain diturunkan otomatis:
+//   - FeatureServer UN        → utilityNetworks[].url di web map (atau `un.serviceUrl` bila diisi)
+//   - layer & simbologi peta  → dari web map
+//   - trace configuration     → yang di-share ke web map, atau UtilityNetwork.queryNamedTraceConfigurations()
 //   - UtilityNetworkServer, NetworkDiagramServer → URL service yang sama
-//   - portal untuk login      → <server>/rest/info → owningSystemUrl
-// Login: client ID OAuth (GIS_CLIENT_ID di .env) harus terdaftar di portal tersebut dengan redirect URL app.
+// Login: client ID OAuth (GIS_CLIENT_ID di .env) harus terdaftar di `un.portalUrl` dengan redirect URL app.
 window.APP_CONFIG = {
   // Portal default (AI Assistant & data tiger)
   portalUrl: "https://tiger.maps.arcgis.com",
 
   un: {
-    // WAJIB — FeatureServer Utility Network (tanpa nomor layer)
-    serviceUrl: "https://gis.esriindonesia.co.id/server/rest/services/UN_GeoInnovation2026_WaterNetwork/FeatureServer",
+    // Portal Enterprise pemilik web map (default: GIS_PORTAL_URL di .env)
+    portalUrl: "https://gis.esriindonesia.co.id/portal",
+    // Web map berisi Utility Network. Layer, simbologi, basemap & extent diambil dari web map.
+    webMapId: "86a80e16eccd40beb399526e57440804",
 
-    // Opsional — web map di portal service. Bila diisi, layer & simbologi diambil dari web map;
-    // bila null, layer dibuat langsung dari service di atas basemap.
-    webMapId: null, // contoh: "feda138855b74b5cbe70bee7773cb0a1" (UN_GeoInnovation2026 Water Network Trace)
+    // Opsional — FeatureServer Utility Network (tanpa nomor layer). null = dibaca dari web map.
+    // Tanpa web map (webMapId: null), layer dibuat langsung dari service ini di atas basemap.
+    serviceUrl: null,
+    // serviceUrl: "https://gis.esriindonesia.co.id/server/rest/services/Water_Utility_Network/FeatureServer",
+    // serviceUrl: "https://gis.esriindonesia.co.id/server/rest/services/UN_GeoInnovation2026_WaterNetwork/FeatureServer",
+
     basemap: "gray-vector", // mode terang
     basemapDark: "dark-gray-vector", // mode gelap
     hiddenLayers: ["Dirty Areas"], // judul layer yang disembunyikan saat dimuat dari service
