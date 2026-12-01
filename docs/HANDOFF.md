@@ -33,7 +33,7 @@
 - Dokumen: `docs/PLAN.md`, `docs/DESIGN.md`, `docs/DATA.md`, `docs/DEMO.md`
 
 ## Sedang dikerjakan
-- (kosong)
+- **F3.3 Pipe passport + time slider (belum mulai, sesi berhenti karena limit token).** Rencana: klik pipa di tab Digital Twin (`twin.js`, `view.hitTest` pada layer Water Main) → panel passport di `#twin-panel`: Pipe Condition Snapshot terbaru (`asset_globalid`: umur, material_code, diameter_mm, leak_count_5y, criticality_class), Pipe Failure Prediction (pred_time_years, pred_failure_date, risk_horizon), Estimate Time to Event (SOURCE_ID = OBJECTID snapshot? cek), riwayat Leak Event (`asset_globalid`). Time slider (`arcgis-time-slider`) pada Leak Event `event_date` untuk memutar riwayat kebocoran. Pakai helper `guid()` dan konstanta MATERIAL/RISK seperti `command.js`.
 
 ## Berikutnya
 - UN.3 (manual, tanpa AI): cocokkan angka Water Line OID 246 dengan trace di ArcGIS Pro (1 valve, 18 Service Connection) → lalu tandai ✅ di PLAN.
