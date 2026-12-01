@@ -57,6 +57,10 @@
           <calcite-menu-item text="Analytics" icon-start="graph-bar" disabled></calcite-menu-item>
         </calcite-menu>
         <div slot="content-end" class="header-tools">
+          <calcite-segmented-control id="view-mode" scale="s" label="Tampilan peta">
+            <calcite-segmented-control-item value="2d" checked icon-start="map">2D</calcite-segmented-control-item>
+            <calcite-segmented-control-item value="3d" icon-start="globe">3D</calcite-segmented-control-item>
+          </calcite-segmented-control>
           <calcite-action id="toggle-theme" icon="moon" text="Mode gelap" scale="m"></calcite-action>
           <calcite-tooltip reference-element="toggle-theme" placement="bottom" id="toggle-theme-tip">Mode gelap</calcite-tooltip>
           <calcite-button id="toggle-assistant" appearance="outline" icon-start="speech-bubbles">Ask AquaTwin</calcite-button>
@@ -141,6 +145,7 @@
         </calcite-panel>
       </calcite-shell-panel>
 
+      <div id="map-stack">
       <!-- popup-disabled: klik peta dipakai untuk titik trace -->
       <arcgis-map id="un-map" popup-disabled>
         <arcgis-zoom slot="top-left"></arcgis-zoom>
@@ -150,6 +155,18 @@
         <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap" group="map-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
         <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
       </arcgis-map>
+      <!-- Tampilan 3D (view3d.js): Map yang sama dengan peta 2D; map dipasang saat pertama kali pindah ke 3D -->
+      <arcgis-scene id="un-scene" popup-disabled hidden>
+        <arcgis-zoom slot="top-left"></arcgis-zoom>
+        <arcgis-navigation-toggle slot="top-left"></arcgis-navigation-toggle>
+        <arcgis-compass slot="top-left"></arcgis-compass>
+        <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
+        <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap 3D" group="scene-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
+      </arcgis-scene>
+      <calcite-alert id="view-alert" kind="danger" icon placement="bottom" auto-close auto-close-duration="slow" label="Peta 3D">
+        <div slot="message"></div>
+      </calcite-alert>
+      </div>
 
       <div slot="footer" id="status-bar">
         <span id="auth-label">Login: –</span>

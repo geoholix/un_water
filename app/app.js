@@ -97,6 +97,17 @@ try {
     const pt = mapEl.view.toMap({ x: evt.x, y: evt.y });
     if (pt) $("coords").textContent = `Lon ${pt.longitude?.toFixed(5)}, Lat ${pt.latitude?.toFixed(5)}`;
   });
+  // Tampilan 2D/3D + basemap Google Photorealistic 3D (view3d.js)
+  const { setupViewSwitch } = await import("./view3d.js");
+  const viewSwitch = setupViewSwitch({
+    $,
+    mapEl,
+    sceneEl: $("un-scene"),
+    webmap,
+    portalUrl: CONFIG.portalUrl,
+    basemap2D: () => basemapFor(getTheme()),
+    onCoords: (text) => ($("coords").textContent = text),
+  });
 
   // --- Named trace configuration ---
   const list = $("trace-configs");
@@ -108,7 +119,7 @@ try {
     list.appendChild(item);
   }
   setStatus(configs.length ? "success" : "warning", `Terhubung ke ${net.title}. ${configs.length} trace configuration tersedia.`);
-  window.app = { mapEl, webmap, un, configs, net };
+  window.app = { mapEl, webmap, un, configs, net, viewSwitch };
 
   // F0.2 — dump schema (console: `await app.dumpSchema()`) → docs/SCHEMA.md lewat server lokal
   window.app.dumpSchema = async () => {
