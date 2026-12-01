@@ -28,6 +28,7 @@ const SUGGESTED_PROMPTS = [
 export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null, mapEl = null, followUps = null }) {
   const panel = $("assistant-panel");
   const toggleBtn = $("toggle-assistant");
+  const clearBtn = $("clear-assistant");
   let assistant = document.querySelector("arcgis-assistant");
 
   function setOpen(open) {
@@ -48,6 +49,9 @@ export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null
 
   function configure(el) {
     el.suggestedPrompts = SUGGESTED_PROMPTS;
+    if (clearBtn) clearBtn.disabled = true;
+    el.addEventListener("arcgisSubmit", () => clearBtn && (clearBtn.disabled = false));
+    el.addEventListener("arcgisPromptSelect", () => clearBtn && (clearBtn.disabled = false));
     // Setelah jawaban selesai tampilkan 3 pertanyaan lanjutan; sembunyikan selama menunggu jawaban
     el.keepSuggestedPrompts = true;
     el.addEventListener("arcgisSubmit", () => (el.suggestedPrompts = []));
@@ -69,8 +73,8 @@ export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null
 
   // arcgis-assistant memeriksa status login sekali saat dimuat. Kredensial tiger dipulihkan secara asinkron
   // (atau baru dibuat setelah login) → pasang ulang elemen selama percakapan masih kosong.
-  function remount() {
-    if (assistant.messages?.length) return;
+  function remount({ force = false } = {}) {
+    if (!force && assistant.messages?.length) return;
     const fresh = assistant.cloneNode(false);
     assistant.replaceWith(fresh);
     assistant = fresh;
@@ -78,6 +82,13 @@ export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null
   }
 
   configure(assistant);
+
+  // Hapus percakapan: elemen baru = riwayat pesan & memori percakapan agent kosong lagi
+  function clearChat() {
+    if (window.app) window.app.agentContext = null; // pertanyaan lanjutan kembali ke default
+    remount({ force: true });
+  }
+  clearBtn?.addEventListener("click", clearChat);
   const sharing = `${tigerPortalUrl}/sharing`;
   if (IdentityManager.findCredential(sharing)) remount();
   IdentityManager.on("credential-create", ({ credential }) => {
@@ -86,6 +97,7 @@ export function setupAssistant({ $, tigerPortalUrl, agent = null, agentId = null
 
   return {
     open: () => setOpen(true),
+    clear: clearChat,
     get element() {
       return assistant;
     },

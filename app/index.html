@@ -157,6 +157,8 @@
            (app/un-agent.js). Agent bawaan (navigation/data exploration/help) tidak dipakai: butuh web map dengan embeddings. -->
       <calcite-shell-panel slot="panel-end" id="assistant-panel" class="only-network" collapsed width="l">
         <calcite-panel>
+          <calcite-action slot="header-actions-end" id="clear-assistant" icon="trash" text="Hapus percakapan" disabled></calcite-action>
+          <calcite-tooltip reference-element="clear-assistant" placement="bottom">Hapus percakapan</calcite-tooltip>
           <arcgis-assistant
             log-enabled
             copy-enabled
