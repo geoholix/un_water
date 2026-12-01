@@ -51,24 +51,24 @@
       <calcite-navigation slot="header">
         <calcite-navigation-logo slot="logo" heading="AquaTwin" description="Water Network Intelligence" icon="utility-network"></calcite-navigation-logo>
         <calcite-menu slot="content-center" label="Halaman">
-          <calcite-menu-item text="Command Center" icon-start="dashboard" href="./command.html"></calcite-menu-item>
-          <calcite-menu-item text="Network" icon-start="utility-network-trace" href="./" active></calcite-menu-item>
-          <calcite-menu-item text="Digital Twin" icon-start="globe" disabled></calcite-menu-item>
+          <calcite-menu-item text="Command Center" icon-start="dashboard" href="#command" data-page="command"></calcite-menu-item>
+          <calcite-menu-item text="Network" icon-start="utility-network-trace" href="#network" data-page="network"></calcite-menu-item>
+          <calcite-menu-item text="Digital Twin" icon-start="globe" href="#twin" data-page="twin"></calcite-menu-item>
           <calcite-menu-item text="Analytics" icon-start="graph-bar" disabled></calcite-menu-item>
         </calcite-menu>
         <div slot="content-end" class="header-tools">
-          <calcite-segmented-control id="view-mode" scale="s" label="Tampilan peta">
+          <calcite-segmented-control id="view-mode" class="only-network" scale="s" label="Tampilan peta">
             <calcite-segmented-control-item value="2d" checked icon-start="map">2D</calcite-segmented-control-item>
             <calcite-segmented-control-item value="3d" icon-start="globe">3D</calcite-segmented-control-item>
           </calcite-segmented-control>
           <calcite-action id="toggle-theme" icon="moon" text="Mode gelap" scale="m"></calcite-action>
           <calcite-tooltip reference-element="toggle-theme" placement="bottom" id="toggle-theme-tip">Mode gelap</calcite-tooltip>
-          <calcite-button id="toggle-assistant" appearance="outline" icon-start="speech-bubbles">Ask AquaTwin</calcite-button>
+          <calcite-button id="toggle-assistant" class="only-network" appearance="outline" icon-start="speech-bubbles">Ask AquaTwin</calcite-button>
         </div>
       </calcite-navigation>
 
       <!-- Panel kiri: Utility Network trace -->
-      <calcite-shell-panel slot="panel-start" id="trace-panel" width="m">
+      <calcite-shell-panel slot="panel-start" id="trace-panel" class="only-network" width="m">
         <calcite-panel heading="Utility Network trace" description="Memuat service…">
           <calcite-block heading="Koneksi" expanded>
             <calcite-notice id="un-status" open kind="info" scale="s"><div slot="message">Memuat Utility Network…</div></calcite-notice>
@@ -120,9 +120,42 @@
         </calcite-panel>
       </calcite-shell-panel>
 
+      <!-- Panel kiri: kontrol bawah tanah + legenda risiko (F3.2) -->
+      <calcite-shell-panel slot="panel-start" id="twin-panel" class="only-twin" width="m">
+        <calcite-panel heading="Digital Twin" description="Jaringan pipa di bawah tanah">
+          <calcite-block heading="Status" expanded>
+            <calcite-notice id="twin-status" open kind="info" scale="s"><div slot="message">Memuat…</div></calcite-notice>
+          </calcite-block>
+          <calcite-block heading="Bawah tanah" expanded>
+            <calcite-label scale="s">Transparansi ground
+              <calcite-slider id="ground-transparency" min="0" max="100" step="5" value="60" label-handles scale="s"></calcite-slider>
+            </calcite-label>
+            <calcite-label scale="s" layout="inline">
+              <calcite-switch id="underground-nav" checked></calcite-switch> Kamera boleh turun ke bawah ground
+            </calcite-label>
+            <div class="button-row">
+              <calcite-button id="go-under" width="full" icon-start="arrow-down">Masuk ke bawah tanah</calcite-button>
+              <calcite-button id="go-over" appearance="outline" kind="neutral" icon-start="home">Atas</calcite-button>
+            </div>
+          </calcite-block>
+          <calcite-block heading="Risiko pipa" description="Horizon prediksi gagal (Pipe Failure Prediction)" expanded>
+            <ul class="twin-legend" id="risk-legend"></ul>
+            <p class="note">Pipa transmisi/distribusi digambar sebagai tabung 2 m di bawah ground; sambungan layanan 1,2 m. Ukuran tabung dibesarkan agar terlihat.</p>
+          </calcite-block>
+          <calcite-block heading="Simbol lain" expanded>
+            <ul class="twin-legend">
+              <li><span class="twin-dot" style="background:#0079c2"></span>Valve</li>
+              <li><span class="twin-dot" style="background:#e0302b"></span>Hidran (di permukaan)</li>
+              <li><span class="twin-dot" style="background:#f5821f"></span>Sambungan pelanggan</li>
+              <li><span class="twin-dot twin-dot-ring"></span>Kejadian kebocoran (Leak Event)</li>
+            </ul>
+          </calcite-block>
+        </calcite-panel>
+      </calcite-shell-panel>
+
       <!-- Panel kanan: AI Assistant (F5.1/F5.2) — AI Assistants ArcGIS Online (tiger) + custom agent AquaTwin Network
            (app/un-agent.js). Agent bawaan (navigation/data exploration/help) tidak dipakai: butuh web map dengan embeddings. -->
-      <calcite-shell-panel slot="panel-end" id="assistant-panel" collapsed width="l">
+      <calcite-shell-panel slot="panel-end" id="assistant-panel" class="only-network" collapsed width="l">
         <calcite-panel>
           <arcgis-assistant
             log-enabled
@@ -135,7 +168,7 @@
       </calcite-shell-panel>
 
       <!-- Panel bawah: schematic diagram (UN.4) -->
-      <calcite-shell-panel slot="panel-bottom" id="schematic-panel" layout="horizontal" height="l" resizable hidden>
+      <calcite-shell-panel slot="panel-bottom" id="schematic-panel" class="only-network" layout="horizontal" height="l" resizable hidden>
         <calcite-panel heading="Schematic diagram" description="Network diagram sementara dari hasil trace">
           <calcite-action slot="header-actions-end" id="label-schematic" icon="label" text="Label Asset ID" active></calcite-action>
           <calcite-action slot="header-actions-end" id="zoom-schematic" icon="zoom-to-object" text="Zoom ke diagram"></calcite-action>
@@ -145,34 +178,122 @@
         </calcite-panel>
       </calcite-shell-panel>
 
-      <div id="map-stack">
-      <!-- popup-disabled: klik peta dipakai untuk titik trace -->
-      <arcgis-map id="un-map" popup-disabled>
-        <arcgis-zoom slot="top-left"></arcgis-zoom>
-        <arcgis-home slot="top-left"></arcgis-home>
-        <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
-        <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
-        <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap" group="map-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
-        <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
-      </arcgis-map>
-      <!-- Tampilan 3D (view3d.js): Map yang sama dengan peta 2D; map dipasang saat pertama kali pindah ke 3D -->
-      <arcgis-scene id="un-scene" popup-disabled hidden>
-        <arcgis-zoom slot="top-left"></arcgis-zoom>
-        <arcgis-navigation-toggle slot="top-left"></arcgis-navigation-toggle>
-        <arcgis-compass slot="top-left"></arcgis-compass>
-        <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
-        <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap 3D" group="scene-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
-      </arcgis-scene>
-      <calcite-alert id="view-alert" kind="danger" icon placement="bottom" auto-close auto-close-duration="slow" label="Peta 3D">
-        <div slot="message"></div>
-      </calcite-alert>
+      <!-- Halaman SPA (shell.js): dimuat sekali, tetap hidup saat pindah tab -->
+      <div id="pages">
+        <div class="page" id="page-network">
+        <div id="map-stack">
+        <!-- popup-disabled: klik peta dipakai untuk titik trace -->
+        <arcgis-map id="un-map" popup-disabled>
+          <arcgis-zoom slot="top-left"></arcgis-zoom>
+          <arcgis-home slot="top-left"></arcgis-home>
+          <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
+          <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
+          <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap" group="map-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
+          <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
+        </arcgis-map>
+        <!-- Tampilan 3D (view3d.js): Map yang sama dengan peta 2D; map dipasang saat pertama kali pindah ke 3D -->
+        <arcgis-scene id="un-scene" popup-disabled hidden>
+          <arcgis-zoom slot="top-left"></arcgis-zoom>
+          <arcgis-navigation-toggle slot="top-left"></arcgis-navigation-toggle>
+          <arcgis-compass slot="top-left"></arcgis-compass>
+          <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list drag-enabled visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
+          <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap 3D" group="scene-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
+        </arcgis-scene>
+        <calcite-alert id="view-alert" kind="danger" icon placement="bottom" auto-close auto-close-duration="slow" label="Peta 3D">
+          <div slot="message"></div>
+        </calcite-alert>
+        </div>
+        </div>
+        <div class="page" id="page-command">
+        <div id="cc" class="cc">
+          <div class="cc-head">
+            <div>
+              <span class="cc-tag">KONDISI JARINGAN</span>
+              <h1 class="cc-title">Monitoring Jaringan Pipa</h1>
+              <p class="note" id="cc-period">Memuat data tiger…</p>
+            </div>
+            <calcite-segmented-control id="main-type" scale="m" label="Filter jenis pipa">
+              <calcite-segmented-control-item value="all" checked>Semua pipa</calcite-segmented-control-item>
+              <calcite-segmented-control-item value="1">Transmisi</calcite-segmented-control-item>
+              <calcite-segmented-control-item value="2">Distribusi</calcite-segmented-control-item>
+            </calcite-segmented-control>
+          </div>
+
+          <calcite-notice id="cc-notice" kind="danger" scale="s" hidden><div slot="message"></div></calcite-notice>
+
+          <section class="cc-kpis" aria-label="Indikator utama">
+            <div class="cc-kpi" style="--kpi: #0079c2"><span class="cc-kpi-label" id="kpi-leak-label">KEBOCORAN · 12 BULAN</span><span class="cc-kpi-value" id="kpi-leak">–</span><span class="cc-kpi-sub" id="kpi-leak-sub">Leak Event</span></div>
+            <div class="cc-kpi" style="--kpi: #da4d1e"><span class="cc-kpi-label">PREDIKSI GAGAL &lt; 5 TAHUN</span><span class="cc-kpi-value" id="kpi-risk">–</span><span class="cc-kpi-sub" id="kpi-risk-sub">Pipe Failure Prediction</span></div>
+            <div class="cc-kpi" style="--kpi: #6b1978"><span class="cc-kpi-label">PREDIKSI GAGAL TERCEPAT</span><span class="cc-kpi-value" id="kpi-12m">–</span><span class="cc-kpi-sub" id="kpi-12m-sub">Pipe Failure Prediction</span></div>
+            <div class="cc-kpi" style="--kpi: #edd317"><span class="cc-kpi-label">OUTLIER KONSUMSI</span><span class="cc-kpi-value" id="kpi-outlier">–</span><span class="cc-kpi-sub" id="kpi-outlier-sub">High-Low / Low-High</span></div>
+            <div class="cc-kpi" style="--kpi: #34ac46"><span class="cc-kpi-label">KONSUMSI RATA-RATA 2026</span><span class="cc-kpi-value" id="kpi-use">–</span><span class="cc-kpi-sub" id="kpi-use-sub">m³ per sambungan per tahun</span></div>
+          </section>
+
+          <div class="cc-row">
+            <section class="cc-map-card" aria-label="Peta risiko">
+              <arcgis-map id="cc-map">
+                <arcgis-zoom slot="top-left"></arcgis-zoom>
+                <arcgis-home slot="top-left"></arcgis-home>
+                <arcgis-expand slot="top-right" expand-icon="legend"><arcgis-legend></arcgis-legend></arcgis-expand>
+                <arcgis-scale-bar slot="bottom-right" bar-style="line" unit="metric"></arcgis-scale-bar>
+              </arcgis-map>
+              <div class="cc-map-filter" id="map-filter" hidden><span></span><calcite-action id="clear-month" icon="x" text="Hapus filter tahun" scale="s"></calcite-action></div>
+            </section>
+
+            <div class="cc-charts">
+              <section class="cc-card" aria-label="Kebocoran per tahun">
+                <h2>Kebocoran per tahun</h2>
+                <p class="cc-card-sub" id="chart-month-sub">Klik tahun untuk memfilter titik kebocoran di peta</p>
+                <div class="cc-bars" id="chart-month" role="list"></div>
+                <div class="cc-bars-axis" id="chart-month-axis"></div>
+              </section>
+              <section class="cc-card" aria-label="Laju kebocoran per jenis pipa">
+                <h2>Kebocoran per km pipa</h2>
+                <p class="cc-card-sub">Semua kejadian Leak Event ÷ panjang pipa (Pipe Condition Snapshot)</p>
+                <div class="cc-hbars" id="chart-rate"></div>
+              </section>
+              <section class="cc-card" aria-label="Klaster dan outlier konsumsi">
+                <h2>Klaster & outlier konsumsi</h2>
+                <p class="cc-card-sub">Local Moran's I, konsumsi rata-rata 2026 (144 sambungan)</p>
+                <div class="cc-hbars" id="chart-cluster"></div>
+              </section>
+            </div>
+          </div>
+
+          <section class="cc-card" aria-label="Segmen prioritas">
+            <div class="cc-table-head">
+              <h2>20 segmen prioritas</h2>
+              <span class="cc-card-sub">Urut waktu prediksi ke kegagalan (Pipe Failure Prediction). Risk Score F1.1 belum tersedia. Klik baris → zoom.</span>
+            </div>
+            <div class="cc-table-wrap">
+              <table class="cc-table" id="top-table">
+                <thead><tr><th>Segmen</th><th>Jenis</th><th>Material</th><th>Ø (mm)</th><th>Panjang (m)</th><th>Risiko</th><th>Prediksi gagal</th><th>Kebocoran</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        </div>
+        <div class="page" id="page-twin">
+        <arcgis-scene id="twin-scene">
+          <arcgis-zoom slot="top-left"></arcgis-zoom>
+          <arcgis-navigation-toggle slot="top-left"></arcgis-navigation-toggle>
+          <arcgis-compass slot="top-left"></arcgis-compass>
+          <arcgis-expand slot="top-right" expand-icon="layers"><arcgis-layer-list visibility-appearance="checkbox"></arcgis-layer-list></arcgis-expand>
+          <arcgis-expand slot="top-right" expand-icon="basemap" expand-tooltip="Ganti basemap" group="twin-tools"><arcgis-basemap-gallery></arcgis-basemap-gallery></arcgis-expand>
+        </arcgis-scene>
+        </div>
       </div>
 
       <div slot="footer" id="status-bar">
-        <span id="auth-label">Login: –</span>
-        <span id="coords">–</span>
+        <span class="only-network" id="auth-label">Login: –</span>
+        <span class="only-network" id="coords">–</span>
+        <span class="only-command" id="cc-auth-label">Login: –</span>
+        <span class="only-command">Sumber: tiger.maps.arcgis.com — Water Main Leak and Failure Map, Water Consumption Analytics Map</span>
+        <span class="only-twin" id="twin-auth-label">Login: –</span>
+        <span class="only-twin" id="twin-coords">–</span>
       </div>
     </calcite-shell>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./shell.js"></script>
   </body>
 </html>

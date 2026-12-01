@@ -2,24 +2,10 @@
 // Sumber Utility Network dikonfigurasi di config.js (un.serviceUrl); lihat app/un-source.js.
 const CONFIG = window.APP_CONFIG;
 
-// --- Layar loading (#app-loader di index.html): shell disembunyikan sampai komponen terdefinisi & peta siap ---
-const loaderText = (text) => {
-  const el = document.getElementById("app-loader-text");
-  if (el) el.textContent = text;
-};
-let appShown = false;
-async function showApp() {
-  if (appShown) return;
-  appShown = true;
-  await Promise.race([customElements.whenDefined("calcite-shell"), new Promise((r) => setTimeout(r, 5000))]);
-  document.body.classList.add("app-ready");
-  const loader = document.getElementById("app-loader");
-  loader?.classList.add("hide");
-  setTimeout(() => loader?.remove(), 400);
-}
-// Cadangan: jangan biarkan layar loading selamanya (mis. CDN lambat / error tak tertangkap)
-setTimeout(showApp, 45_000);
-window.addEventListener("error", () => showApp());
+// --- Layar loading: diatur shell.js (satu layar loading untuk semua halaman) ---
+import { loaderText as pageLoaderText, pageReady, isActive, whenActive } from "./pages.js";
+const loaderText = (text) => pageLoaderText("network", text);
+const showApp = () => pageReady("network");
 
 const [esriConfig] = await $arcgis.import(["@arcgis/core/config.js"]);
 esriConfig.portalUrl = CONFIG.portalUrl;
@@ -32,8 +18,7 @@ const setStatus = (kind, text) => {
 };
 
 // Tema light/dark: tombol di header (kelas awal sudah dipasang skrip inline di index.html)
-const { setupThemeToggle, getTheme, onThemeChange } = await import("./theme.js");
-setupThemeToggle();
+const { getTheme, onThemeChange } = await import("./theme.js");
 const basemapFor = (theme) => (theme === "dark" ? CONFIG.un?.basemapDark ?? "dark-gray-vector" : CONFIG.un?.basemap ?? "gray-vector");
 
 const { normalizeServiceUrl, resolvePortalUrl, loadNetwork, queryNetworkExtent } = await import("./un-source.js");
@@ -47,7 +32,13 @@ try {
   loaderText("Menghubungkan ke portal…");
   const gisPortalUrl = await resolvePortalUrl(serviceUrl);
   const { initAuth } = await import("./auth.js");
-  const auth = await initAuth({ gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl });
+  // Dimuat di latar (tab lain aktif): jangan redirect login; tunggu sampai tab Network dibuka
+  const authOpts = { gisServiceUrls: [serviceUrl], gisUserLogin: true, gisPortalUrl };
+  let auth = await initAuth({ ...authOpts, interactive: isActive("network") });
+  if (!auth.gis) {
+    await whenActive("network");
+    auth = await initAuth(authOpts);
+  }
   $("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"} · GIS: ${auth.gis ? auth.gisMode : "gagal"}`;
 
   // --- Utility Network dari service (atau web map opsional) ---
@@ -82,8 +73,15 @@ try {
   onThemeChange(applyNetworkGlow);
   await mapEl.viewOnReady();
   // Shell memakai content-behind → geser pusat peta agar jaringan tidak tertutup panel trace
-  const { top, right, bottom } = mapEl.view.padding; // padding adalah Accessor: salin properti satu per satu
-  mapEl.view.padding = { top, right, bottom, left: $("trace-panel").offsetWidth };
+  // Panel baru punya lebar saat tab Network aktif (dimuat di latar → lebar 0) → ulangi saat tab dibuka
+  const applyLeftPadding = () => {
+    const w = $("trace-panel").offsetWidth;
+    if (!w) return;
+    const { top, right, bottom } = mapEl.view.padding; // padding adalah Accessor: salin properti satu per satu
+    mapEl.view.padding = { top, right, bottom, left: w };
+  };
+  applyLeftPadding();
+  window.addEventListener("aquatwin:page", (e) => e.detail === "network" && requestAnimationFrame(applyLeftPadding));
   if (!CONFIG.un.webMapId) {
     const extent = await queryNetworkExtent(webmap, un, mapEl.view.spatialReference);
     if (extent) await mapEl.view.goTo(extent.expand(1.1), { animate: false }).catch(() => {});

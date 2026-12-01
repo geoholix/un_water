@@ -13,8 +13,8 @@ const [esriConfig, ArcGISMap, FeatureLayer] = await $arcgis.import([
 ]);
 esriConfig.portalUrl = CONFIG.portalUrl;
 
-const { setupThemeToggle, getTheme, onThemeChange } = await import("./theme.js");
-setupThemeToggle();
+const { getTheme, onThemeChange } = await import("./theme.js");
+import { loaderText, pageReady, isActive, whenActive } from "./pages.js";
 
 // --- Format & konstanta ---
 const fmt = (n, d = 0) => (n == null || Number.isNaN(n) ? "–" : n.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -43,16 +43,17 @@ const notice = (text) => {
   n.open = !!text;
   n.querySelector("[slot=message]").textContent = text ?? "";
 };
-const showApp = async () => {
-  await Promise.race([customElements.whenDefined("calcite-shell"), new Promise((r) => setTimeout(r, 5000))]);
-  document.body.classList.add("app-ready");
-};
 
-// --- Login tiger (layanan analitik privat) ---
+// --- Login tiger (layanan analitik privat). Dimuat di latar: tanpa redirect login sampai tab ini dibuka ---
+loaderText("command", "Menghubungkan ke Tiger…");
 const { initAuth } = await import("./auth.js");
-const auth = await initAuth({ skipGis: true, requireTigerSignIn: true });
-$("auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"}`;
-showApp();
+let auth = await initAuth({ skipGis: true, requireTigerSignIn: true, interactive: isActive("command") });
+if (!auth.tigerSignedIn) {
+  await whenActive("command");
+  auth = await initAuth({ skipGis: true, requireTigerSignIn: true });
+}
+$("cc-auth-label").textContent = `Tiger: ${auth.tigerSignedIn ? "login" : "belum login"}`;
+loaderText("command", "Memuat data jaringan…");
 
 // --- Layer ---
 const leakUrl = (id) => `${T.leak.serviceUrl.replace(/\/$/, "")}/${id}`;
@@ -320,8 +321,9 @@ try {
   // Popup dari field layer
   for (const l of [predictionLayer, leakLayer, outlierLayer]) l.when(() => (l.popupTemplate = l.createPopupTemplate())).catch(() => {});
 
-  window.app = { mapEl, map, preds, snap, leakRows, clusterRows, layers: { predictionLayer, leakLayer, outlierLayer } };
+  window.cc = { mapEl, map, preds, snap, leakRows, clusterRows, layers: { predictionLayer, leakLayer, outlierLayer } };
 } catch (err) {
   console.error("[command]", err);
   notice(`Data Command Center gagal dimuat: ${err.message}`);
 }
+pageReady("command");

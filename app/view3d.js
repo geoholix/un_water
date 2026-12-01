@@ -13,6 +13,16 @@ const [Basemap, LocalBasemapsSource, reactiveUtils] = await $arcgis.import([
 const GOOGLE_3D = "a9a6b04a8d1a46999ca7eae087388d54"; // Google Photorealistic 3D
 const GOOGLE_3D_HYBRID = "545355a020ad4ac9b0f4526d04a2de1a"; // + label jalan/tempat
 
+const googleBasemap = (id, portalUrl) => new Basemap({ portalItem: { id, portal: { url: portalUrl } } });
+
+/** Sumber galeri basemap 3D: basemap tema, citra satelit, Google Photorealistic 3D (+ Hybrid). Dipakai juga Digital Twin. */
+export function sceneBasemapSource(portalUrl, basemapId) {
+  return new LocalBasemapsSource({
+    basemaps: [Basemap.fromId(basemapId), Basemap.fromId("satellite"), googleBasemap(GOOGLE_3D, portalUrl), googleBasemap(GOOGLE_3D_HYBRID, portalUrl)],
+  });
+}
+export const isGoogleBasemap = (b) => [GOOGLE_3D, GOOGLE_3D_HYBRID].includes(b?.portalItem?.id);
+
 /**
  * @param {object} opts
  * @param {(id: string) => HTMLElement} opts.$
@@ -31,8 +41,7 @@ export function setupViewSwitch({ $, mapEl, sceneEl, webmap, portalUrl, basemap2
   let last3D = null;
   let sceneReady = null;
 
-  const google = (id) => new Basemap({ portalItem: { id, portal: { url: portalUrl } } });
-  const is3DOnly = (b) => [GOOGLE_3D, GOOGLE_3D_HYBRID].includes(b?.portalItem?.id);
+  const is3DOnly = isGoogleBasemap;
 
   function showError(text) {
     alertEl.querySelector("[slot=message]").textContent = text;
@@ -67,11 +76,7 @@ export function setupViewSwitch({ $, mapEl, sceneEl, webmap, portalUrl, basemap2
     });
     // Galeri basemap 3D: basemap 2D saat ini, citra satelit, dan Google Photorealistic
     const gallery = sceneEl.querySelector("arcgis-basemap-gallery");
-    if (gallery) {
-      gallery.source = new LocalBasemapsSource({
-        basemaps: [Basemap.fromId(basemap2D()), Basemap.fromId("satellite"), google(GOOGLE_3D), google(GOOGLE_3D_HYBRID)],
-      });
-    }
+    if (gallery) gallery.source = sceneBasemapSource(portalUrl, basemap2D());
     return view;
   }
 

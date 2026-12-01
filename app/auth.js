@@ -14,8 +14,9 @@ const [IdentityManager, OAuthInfo] = await $arcgis.import([
  * @param {boolean} [opts.gisUserLogin] paksa login user di portal GIS (mis. untuk trace dengan lisensi user)
  * @param {string|null} [opts.gisPortalUrl] portal pemilik service UN (dari rest/info); default GIS_PORTAL_URL di .env
  * @param {boolean} [opts.skipGis] halaman yang hanya memakai data tiger (mis. Command Center): lewati portal GIS
+ * @param {boolean} [opts.interactive] false = hanya cek sesi yang ada, tanpa redirect login (halaman dimuat di latar)
  */
-export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false, gisPortalUrl = null, skipGis = false } = {}) {
+export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false, gisUserLogin = false, gisPortalUrl = null, skipGis = false, interactive = true } = {}) {
   let cfg;
   try {
     cfg = await fetch("./api/auth-config").then((r) => r.json());
@@ -39,7 +40,7 @@ export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false
       await IdentityManager.checkSignInStatus(sharing);
       tigerSignedIn = true;
     } catch {
-      if (requireTigerSignIn) {
+      if (requireTigerSignIn && interactive) {
         await IdentityManager.getCredential(sharing);
         tigerSignedIn = true;
       }
@@ -58,11 +59,14 @@ export async function initAuth({ gisServiceUrls = [], requireTigerSignIn = false
     const sharing = `${cfg.gis.portalUrl}/sharing`;
     try {
       await IdentityManager.checkSignInStatus(sharing);
+      gis = true;
     } catch {
-      await IdentityManager.getCredential(sharing);
+      if (interactive) {
+        await IdentityManager.getCredential(sharing);
+        gis = true;
+      }
     }
-    gis = true;
-    gisMode = "user";
+    gisMode = gis ? "user" : null;
   } else if (cfg.gis.available) {
     const register = async () => {
       const t = await fetch("./api/gis-token").then((r) => (r.ok ? r.json() : r.json().then((j) => Promise.reject(j.error))));

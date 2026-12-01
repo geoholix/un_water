@@ -82,3 +82,21 @@ calcite-navigation { border-bottom: 4px solid transparent; border-image: linear-
 .cc-bar em { font-style: normal; font-size: 10px; text-align: center; color: var(--calcite-color-text-2); margin-bottom: 2px; }
 .cc-bars-axis { gap: 4px; }
 .cc-bars-axis span { flex: 1; text-align: center; }
+
+/* Digital Twin (F3.2) */
+#twin-scene { width: 100%; height: 100%; }
+#ground-transparency { margin-bottom: 8px; }
+.twin-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--calcite-color-text-2); }
+.twin-legend li { display: flex; align-items: center; gap: 8px; }
+.twin-legend .count { margin-left: auto; color: var(--calcite-color-text-1); font-variant-numeric: tabular-nums; }
+.twin-swatch { width: 22px; height: 8px; border-radius: 4px; display: inline-block; }
+.twin-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.twin-dot-ring { background: transparent; border: 2px solid #da4d1e; box-sizing: border-box; }
+
+/* SPA (shell.js): halaman tetap hidup; yang tidak aktif disembunyikan tanpa melepas ukuran (view peta tetap valid) */
+#pages { position: relative; width: 100%; height: 100%; }
+.page { position: absolute; inset: 0; }
+.page:not(.active) { visibility: hidden; pointer-events: none; }
+body:not([data-page="network"]) .only-network,
+body:not([data-page="command"]) .only-command,
+body:not([data-page="twin"]) .only-twin { display: none !important; }
